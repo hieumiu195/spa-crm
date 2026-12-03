@@ -2440,10 +2440,11 @@ function renderRevenue(){
   const cosmRev=visits.reduce((a,v)=>(v.cosm||[]).reduce((b,c)=>b+Number(c.qty||0)*Number(c.price||0),a),0);
   const staffMap={};allItems.forEach(i=>{const k=i.staff||'Không rõ';staffMap[k]=(staffMap[k]||0)+finalPrice(i);});
   const topStaff=Object.entries(staffMap).sort((a,b)=>b[1]-a[1]);
+  const _thuNo=(typeof xDebtPays==='function'?xDebtPays():[]).filter(p=>p.date>=from&&p.date<=to).reduce((a,p)=>a+(Number(p.amount)||0),0);
   document.getElementById('rev-content').innerHTML=`
 <div class="stat-cards">
-  <div class="stat-card" style="cursor:pointer" onclick="showRevDrill('all')" title="Bấm xem chi tiết từng khách"><div class="sc-lbl">💰 Doanh Thu (ghi nhận)</div><div class="sc-val">${fmt(grand)}</div><div style="font-size:11px;color:#90a4ae;margin-top:3px">${visits.length} lượt · ${custSet.size} khách · 👆 xem</div></div>
-  <div class="stat-card dv" style="cursor:pointer;border-left-color:#2e7d32" onclick="showRevDrill('debt')" title="Bấm xem khách còn nợ"><div class="sc-lbl">💵 Tiền Thực Thu</div><div class="sc-val" style="color:#2e7d32">${fmt(thucThu)}</div><div style="font-size:11px;color:#90a4ae;margin-top:3px">= ghi nhận − còn nợ</div></div>
+  <div class="stat-card" style="cursor:pointer" onclick="showRevDrill('all')" title="Bấm xem chi tiết từng khách"><div class="sc-lbl">💰 Doanh Thu (tiền khách đưa)</div><div class="sc-val">${fmt(thucThu+_thuNo)}</div><div style="font-size:11px;color:#90a4ae;margin-top:3px">${_thuNo?'gồm thu nợ '+fmt(_thuNo)+' · ':''}${visits.length} lượt · ${custSet.size} khách · 👆 xem</div></div>
+  <div class="stat-card dv" style="cursor:pointer;border-left-color:#2e7d32" onclick="showRevDrill('debt')" title="Bấm xem khách còn nợ"><div class="sc-lbl">🧾 Tổng Giá Bán</div><div class="sc-val" style="color:#2e7d32">${fmt(grand)}</div><div style="font-size:11px;color:#90a4ae;margin-top:3px">tính đủ giá gói (kể cả phần khách còn nợ)</div></div>
   <div class="stat-card" style="cursor:pointer;border-left-color:${debtTotal?'#c62828':'#b0bec5'}" onclick="showRevDrill('debt')" title="Bấm xem khách còn nợ"><div class="sc-lbl">🔴 Còn Nợ</div><div class="sc-val" style="color:${debtTotal?'#c62828':'#90a4ae'}">${fmt(debtTotal)}</div><div style="font-size:11px;color:#90a4ae;margin-top:3px">${debtList.length?debtList.length+' lượt chưa trả đủ · 👆 xem':'chưa có ai ghi nợ'}</div></div>
   <div class="stat-card" style="cursor:pointer" onclick="showCustDetail()" title="Bấm để xem chi tiết"><div class="sc-lbl">👥 Khách Phục Vụ</div><div class="sc-val" style="color:#1565c0">${custSet.size}</div><div style="font-size:11px;color:#90a4ae;margin-top:3px">TB ${custSet.size?fmt(Math.round(grand/custSet.size)):0}/KH · 👆 xem</div></div>
   <div class="stat-card dv" style="cursor:pointer" onclick="showRevDrill('dv')" title="Bấm xem chi tiết"><div class="sc-lbl">✨ Dịch Vụ Chính</div><div class="sc-val">${fmt(dvTotal)}</div><div style="font-size:11px;color:#90a4ae;margin-top:3px">${grand?Math.round(dvTotal/grand*100):0}% tổng DT · 👆 xem</div></div>
@@ -4646,7 +4647,7 @@ renderRevenue=function(){
   const chi=xExps().filter(e=>e.date>=from&&e.date<=to).reduce((a,e)=>a+(Number(e.amount)||0),0);
   const nhap=getPurchases().filter(p=>p.date>=from&&p.date<=to).reduce((a,p)=>a+p.qty*p.buyPrice,0);
   const tienVao=bill-debt+thuNo+le;
-  const byPm={};vs.forEach(v=>{const k=v.payMethod||'';byPm[k]=(byPm[k]||0)+visitBill(v)-(hasPaidField(v)?visitDebt(v):0);});
+  const byPm={};vs.forEach(v=>{const k=v.payMethod||v.pm||'';byPm[k]=(byPm[k]||0)+visitBill(v)-(hasPaidField(v)?visitDebt(v):0);});xDebtPays().filter(p=>p.date>=from&&p.date<=to).forEach(p=>{const k=p.method||'';byPm[k]=(byPm[k]||0)+(Number(p.amount)||0);});
   const vc=vs.filter(v=>v.voucher).reduce((a,v)=>a+(Number(v.voucher.amount)||0),0);
   el.insertAdjacentHTML('afterbegin',`<div class="x-card" style="border:2px solid #b2dfdb"><h3>💰 Dòng tiền & Lợi nhuận tạm tính <span class="x-note">${xFmtD(from)} → ${xFmtD(to)}</span></h3>
   <div class="x-stats" style="margin-bottom:6px">
@@ -5481,7 +5482,8 @@ function xQuickHtml(){
   const ap=xAppts().filter(a=>a.date===td&&!['huy','vang'].includes(a.status)&&(!xIsKtv()||a.staff===xMyStaff()));
   let stats=`<div class="x-stat"><div class="l">👥 Khách hôm nay</div><div class="v">${new Set(vs.map(v=>v.custId)).size}</div></div><div class="x-stat orange"><div class="l">📅 Lịch hẹn hôm nay</div><div class="v">${ap.length}</div></div>`;
   if(xCan('money')){const bill=vs.reduce((a,v)=>a+visitBill(v),0),debt=vs.reduce((a,v)=>a+(hasPaidField(v)?visitDebt(v):0),0);const mp=xCosmReport(td,td);
-    stats=`<div class="x-stat green"><div class="l">💰 Doanh thu hôm nay</div><div class="v">${fmt(bill)}</div>${debt?`<div class="x-note">còn nợ ${fmt(debt)}</div>`:''}</div>`+stats+`<div class="x-stat purple"><div class="l">💄 Mỹ phẩm bán hôm nay</div><div class="v">${mp.rows.reduce((a,r)=>a+r.qty,0)} món</div></div>`;}
+    const _tn=xDebtPays().filter(p=>p.date===td).reduce((a,p)=>a+(Number(p.amount)||0),0);
+    stats=`<div class="x-stat green"><div class="l">💰 Doanh thu hôm nay</div><div class="v">${fmt(xCashIn(td,td).total)}</div>${_tn?`<div class="x-note">gồm khách trả nợ ${fmt(_tn)}</div>`:''}</div>`+stats+`<div class="x-stat purple"><div class="l">💄 Mỹ phẩm bán hôm nay</div><div class="v">${mp.rows.reduce((a,r)=>a+r.qty,0)} món</div></div>`;}
   return `<div id="x-quick" class="x-card" style="padding:12px 12px 6px"><div class="x-qa-grid">${T.join('')}</div><div class="x-stats" style="margin:10px 0 4px">${stats}</div></div>`;
 }
 (function(){const f=renderHomeAlerts;renderHomeAlerts=function(){f();if(!xCurUser)return;const el=document.getElementById('home-alerts');if(!el)return;
@@ -6157,7 +6159,7 @@ function xWarrVisitSave(custId){
   if(!r.staff){toast('Chọn nhân viên làm',false);return;}
   if(r.fee>0&&r.remain>0&&!confirm(`Khách đưa ${fmt(r.amt)}: trừ hết nợ ${fmt(r.tra)}, còn ${fmt(r.fee)} ghi là phí bảo hành. Đúng không?`))return;
   const vs=DB.get('visits');
-  vs.push({id:DB.id(),custId,date:r.date,items:[_xWarrItem(r.s,r.staff,r.adv,r.fee,r.note)],paid:r.fee,photos:[],cosm:[],visitNote:'Đi bảo hành'+(r.note?' · '+r.note:''),createdAt:xToday(),by:xCurUser.name,...(r.fee>0?{pm:r.pm}:{})});
+  vs.push({id:DB.id(),custId,date:r.date,items:[_xWarrItem(r.s,r.staff,r.adv,r.fee,r.note)],paid:r.fee,photos:[],cosm:[],visitNote:'Đi bảo hành'+(r.note?' · '+r.note:''),createdAt:xToday(),by:xCurUser.name,...(r.fee>0?{payMethod:r.pm}:{})});
   DB.set('visits',vs);
   if(r.tra>0)xUpsert('debt_pay',{id:xId(),custId,amount:r.tra,date:r.date,method:r.pm,note:'Thu khi đi bảo hành',staff:r.staff,advisor:r.adv,by:xCurUser.name});
   closeModal();
@@ -6169,6 +6171,35 @@ function xWarrVisitSave(custId){
   const b=[...pi.querySelectorAll('button')].find(x=>/showAddVisit\(/.test(x.getAttribute('onclick')||''));if(!b)return;
   const remain=_xRemainOf(custId);
   b.insertAdjacentHTML('afterend',` <button class="btn btn-sm" id="x-warr-visit-btn" style="background:#6a1b9a;color:#fff" onclick="xWarrVisitForm('${custId}')">🛡️ Đi bảo hành${remain>0?' · nợ '+fmt(remain):''}</button>`);
+};})();
+
+// ════════ 💰 DOANH THU = TIỀN KHÁCH THỰC ĐƯA (03/12/2026) ════════
+// Sếp chốt: chỉ cần biết thực tế khách đưa bao nhiêu. Mỗi lần khách đưa tiền là tự cộng vào ngày đó:
+// tiền đưa khi làm/mua (lượt) + tiền trả nợ (Thu nợ / đi bảo hành / trừ buổi / nhập lượt) + bán lẻ kho.
+function xCashIn(from,to){
+  const r={total:0,thuNo:0,byPm:{},byDay:{}};
+  const add=(date,pm,amt,isNo)=>{amt=Number(amt)||0;if(!amt)return;r.total+=amt;if(isNo)r.thuNo+=amt;r.byPm[pm||'']=(r.byPm[pm||'']||0)+amt;
+    const d=r.byDay[date]||(r.byDay[date]={t:0,no:0});d.t+=amt;if(isNo)d.no+=amt;};
+  DB.get('visits').forEach(v=>{if(v.date>=from&&v.date<=to)add(v.date,v.payMethod||v.pm,visitPaid(v),false);});
+  (typeof xDebtPays==='function'?xDebtPays():[]).forEach(p=>{if(p.date>=from&&p.date<=to)add(p.date,p.method,p.amount,true);});
+  (typeof getCosmSales==='function'?getCosmSales():[]).forEach(s=>{if(s.date>=from&&s.date<=to)add(s.date,s.payMethod||s.method,(Number(s.qty)||0)*(Number(s.sellPrice)||0),false);});
+  return r;
+}
+(function(){const f=renderRevenue;renderRevenue=function(){
+  f.apply(this,arguments);
+  const from=document.getElementById('rev-from')?.value,to=document.getElementById('rev-to')?.value,el=document.getElementById('rev-content');
+  if(!from||!to||!el||el.querySelector('#x-cash-card'))return;
+  const c=xCashIn(from,to),days=Object.keys(c.byDay).sort((a,b)=>b.localeCompare(a));
+  const old=el.innerHTML;
+  el.innerHTML=`<div id="x-cash-card" class="x-card" style="border:2px solid #2e7d32">
+    <div style="font-size:13px;color:#607d8b">💰 Tiền khách đưa · ${xFmtD(from)}${from!==to?' → '+xFmtD(to):''}</div>
+    <div style="font-size:30px;font-weight:800;color:#2e7d32;margin:4px 0">${fmt(c.total)}</div>
+    ${c.thuNo?`<div class="x-note">trong đó khách trả nợ: <b>${fmt(c.thuNo)}</b></div>`:''}
+    <div class="x-note" style="margin-top:6px">${Object.entries(c.byPm).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`${xPmLabel(k)} <b>${fmt(v)}</b>`).join(' · ')||'Chưa có tiền vào'}</div>
+    ${days.length>1?`<div style="overflow-x:auto;margin-top:10px"><table class="x-table"><thead><tr><th>Ngày</th><th class="r">Tiền khách đưa</th><th class="r">Trong đó trả nợ</th></tr></thead><tbody>
+      ${days.map(d=>`<tr><td>${xFmtD(d)}</td><td class="r"><b>${fmt(c.byDay[d].t)}</b></td><td class="r">${c.byDay[d].no?fmt(c.byDay[d].no):''}</td></tr>`).join('')}</tbody></table></div>`:''}
+  </div>
+  <details style="margin-top:10px"><summary style="cursor:pointer;font-weight:700;color:#455a64;padding:8px 0">📋 Xem thêm chi tiết (dịch vụ, nhân viên, chi phí, khách còn nợ…)</summary>${old}</details>`;
 };})();
 
 // ══ INIT ══
