@@ -1571,7 +1571,7 @@ function renderReminders(){
       </div>`;
     }
     if(r.type==='cskh'){
-      const mocLabel=['','① Ngay sau khi làm','② Bong vảy (hỏi thăm)','③ Xin cảm nhận/review','④ Xin giới thiệu'][r.mocIdx];
+      const mocLabel=r.careLabel||['','① Ngay sau khi làm','② Bong vảy (hỏi thăm)','③ Xin cảm nhận/review','④ Xin giới thiệu'][r.mocIdx];
       return`<div class="rem-card ${r.urgency}" style="border-left:4px solid #ad1457">
         <div class="rem-card-top" style="cursor:pointer" onclick="openCust('${r.custId}')"><div class="rem-icon">💌</div>
           <div><div class="rem-name">${r.custName}</div><div class="rem-phone">📱 ${r.custPhone}</div></div>
@@ -1999,6 +1999,7 @@ function showAddService(defaultCat){
   </div>
   <div class="form-grid">
     <div><label>📁 Nhóm dịch vụ</label><select class="fi" id="sv-group">${groupOptions('')}</select></div>
+    <div><label>📞 Gọi chăm sóc sau (ngày)</label><input class="fi" id="sv-care" placeholder="VD: 1,3,10,30 (trống = không)"></div>
   </div>
   ${isMayTinh()?`<div style="background:#fff8e1;border-radius:8px;padding:11px 12px;margin-bottom:9px">
     <div style="font-size:12px;font-weight:700;color:#e65100;margin-bottom:8px">💸 Hoa hồng cho cái này</div>
@@ -2029,6 +2030,7 @@ function showEditService(id){
   </div>
   <div class="form-grid">
     <div><label>📁 Nhóm dịch vụ</label><select class="fi" id="sv-group">${groupOptions(s.group||'')}</select></div>
+    <div><label>📞 Gọi chăm sóc sau (ngày)</label><input class="fi" id="sv-care" value="${(s.careDays||[]).join(', ')}" placeholder="VD: 1,3,10,30 (trống = không)"></div>
   </div>
   ${isMayTinh()?`<div style="background:#fff8e1;border-radius:8px;padding:11px 12px;margin-bottom:9px">
     <div style="font-size:12px;font-weight:700;color:#e65100;margin-bottom:8px">💸 Hoa hồng cho cái này</div>
@@ -2052,13 +2054,13 @@ function saveService(){
   if(!name){toast('Nhập tên dịch vụ! Giá có thể để 0đ (dịch vụ tặng miễn phí).',false);return;}
   const commPct=pctInput('sv-comm'), advicePct=pctInput('sv-adv'), upsalePct=pctInput('sv-ups');
   const group=document.getElementById('sv-group')?.value||'';
-  const svcs=getServices();svcs.push({id:DB.id(),name,cat,price,remindDays,commPct,advicePct,upsalePct,group});DB.set('services',svcs);
+  const svcs=getServices();svcs.push({id:DB.id(),name,cat,price,remindDays,commPct,advicePct,upsalePct,group,careDays:xCareParse(document.getElementById('sv-care')?.value)});DB.set('services',svcs);
   closeModal();toast('✅ Đã thêm!');renderServiceCatalog();
 }
 function updateService(id){
   const svcs=getServices();const i=svcs.findIndex(x=>x.id===id);if(i<0)return;
   svcs[i]={...svcs[i],name:document.getElementById('sv-name').value,price:Number(document.getElementById('sv-price').value),cat:document.getElementById('sv-cat').value,remindDays:Number(document.getElementById('sv-remind').value)||0,
-    commPct:pctInput('sv-comm',svcs[i].commPct), advicePct:pctInput('sv-adv',svcs[i].advicePct), upsalePct:pctInput('sv-ups',svcs[i].upsalePct), group:document.getElementById('sv-group')?.value||''};
+    commPct:pctInput('sv-comm',svcs[i].commPct), advicePct:pctInput('sv-adv',svcs[i].advicePct), upsalePct:pctInput('sv-ups',svcs[i].upsalePct), group:document.getElementById('sv-group')?.value||'', careDays:document.getElementById('sv-care')?xCareParse(document.getElementById('sv-care').value):(svcs[i].careDays||[])};
   DB.set('services',svcs);closeModal();toast('✅ Đã cập nhật!');renderServiceCatalog();
 }
 // Đọc ô %, kẹp về 0–100 để không bao giờ ra hoa hồng âm hoặc quá 100%.
@@ -4289,12 +4291,13 @@ function xDebtPayForm(custId){
   <div class="x-med-warn" style="background:#fff3e0;border-color:#ffcc80;color:#bf360c">Còn nợ: <b>${fmt(r.remain)}</b></div>
   <div class="form-grid"><div><label>Số tiền thu *</label><input class="fi" type="number" id="xdp-amt" value="${r.remain}"></div><div><label>Ngày</label><input class="fi" type="date" id="xdp-date" value="${xToday()}"></div></div>
   <div class="form-grid"><div><label>Hình thức</label><select class="fi" id="xdp-pm">${xPmOptions('tienmat')}</select></div><div><label>Ghi chú</label><input class="fi" id="xdp-note"></div></div>
+  <div><label>👩‍🔧 Nhân viên làm hôm nay (hưởng hoa hồng phần tiền này)</label><select class="fi" id="xdp-staff">${xStaffOptions('','— Giữ người làm buổi bán gói —')}</select><div class="x-note">Phần hoa hồng tư vấn / upsale vẫn về người tư vấn / upsale lúc bán gói.</div></div>
   <div class="btn-group"><button class="btn btn-gray" onclick="closeModal()">Huỷ</button><button class="btn btn-green" onclick="xDebtPaySave('${custId}')">💾 Xác nhận thu</button></div>`);
 }
 function xDebtPaySave(custId){
   const amt=Number(document.getElementById('xdp-amt').value)||0;if(amt<=0){toast('Nhập số tiền',false);return;}
   const r=xDebtMap()[custId];if(r&&amt>r.remain&&!confirm(`Số thu (${fmt(amt)}) lớn hơn số nợ (${fmt(r.remain)}). Vẫn lưu?`))return;
-  xUpsert('debt_pay',{id:xId(),custId,amount:amt,date:document.getElementById('xdp-date').value||xToday(),method:document.getElementById('xdp-pm').value,note:document.getElementById('xdp-note').value.trim(),by:xCurUser.name});
+  xUpsert('debt_pay',{id:xId(),custId,amount:amt,date:document.getElementById('xdp-date').value||xToday(),method:document.getElementById('xdp-pm').value,note:document.getElementById('xdp-note').value.trim(),staff:(document.getElementById('xdp-staff')?.value||''),by:xCurUser.name});
   closeModal();toast('✅ Đã ghi nhận thu nợ '+fmt(amt));
   if(document.getElementById('detail-panel').classList.contains('open'))openCust(custId);xRerender();
 }
@@ -5885,6 +5888,119 @@ function xWarrAddForm(custId){
   const L=xWarrList(custId);
   after.insertAdjacentHTML('afterend',`<div class="x-block" id="x-warr-blk"><div class="x-block-hd">🛡️ Bảo hành ${xCan('front')?`<button class="btn btn-gray btn-xs" onclick="xWarrAddForm('${custId}')">+ Ghi bảo hành</button>`:''}</div>
     ${L.length?L.map(xWarrLine).join(''):'<div class="x-note">Chưa có dịch vụ nào đang bảo hành.</div>'}</div>`);};})();
+
+</script>
+<script>
+</script>
+<script>
+// ════════ 📞 MỐC GỌI CHĂM SÓC THEO DỊCH VỤ (03/12/2026) ════════
+// Dịch vụ có careDays (vd [1,3,10,30]) → mỗi lần khách làm, app nhắc gọi đúng các mốc đó.
+// Khách quay lại làm buổi tiếp (kể cả trừ buổi liệu trình) → bắt đầu lại chuỗi mốc từ buổi mới, chuỗi cũ tự ẩn.
+function xCareParse(v){return String(v||'').split(/[^\d]+/).map(Number).filter(n=>n>0&&n<=365).filter((n,i,a)=>a.indexOf(n)===i).sort((a,b)=>a-b);}
+function _xYmd(x){return `${x.getFullYear()}-${String(x.getMonth()+1).padStart(2,'0')}-${String(x.getDate()).padStart(2,'0')}`;}
+function xCareAdd(s,n){const d=new Date(s+'T00:00:00');d.setDate(d.getDate()+n);return _xYmd(d);}
+function xCareDiff(s){const a=new Date(s+'T00:00:00'),b=new Date(_xYmd(new Date())+'T00:00:00');return Math.round((a-b)/864e5);}
+function xCareMsg(day,name,dv){
+  const nach=/nách|teo bóng/i.test(dv||'');
+  if(nach){
+    if(day>=28&&/gói 2 buổi|trải nghiệm/i.test(dv||''))return `Chị ${name} ơi, được 1 tháng rồi nè 😍 Chị thấy nách giờ sao rồi ạ? Nếu chị muốn giữ kết quả lâu dài, Hiếu có gói bảo hành hôi nách, chị rảnh Hiếu gửi chị xem thử nha, không bắt buộc đâu ạ. Có bạn bè cũng bị hôi nách, chị giới thiệu giúp Hiếu nha.`;
+    if(day<=1)return `Chị ${name} ơi, Hiếu hỏi thăm xíu nha 🥰 Hôm qua làm hôi nách xong về chị thấy vùng nách ổn không ạ? Có gì khó chịu chị nhắn Hiếu liền nha.`;
+    if(day<=3)return `Chị ${name} ơi, được ${day} ngày rồi nè, chị thấy mùi đã đỡ hơn chưa ạ? Chị nhớ làm đúng như Hiếu dặn nha. Có gì chưa ổn chị nhắn Hiếu xem giúp liền ạ 😊`;
+    if(day<=14)return `Chị ${name} ơi, ${day} ngày rồi nè, chị thấy nách khô thoáng, đỡ mùi nhiều chưa ạ? Nếu chị ưng ý thì để lại vài dòng cảm nhận giúp Hiếu nha, quý lắm ạ 🥰`;
+    return `Chị ${name} ơi, được ${day>=28&&day<=31?'1 tháng':day+' ngày'} rồi nè 😍 Chị thấy nách giờ sao rồi ạ? Tới lịch buổi tiếp theo chị nhắn Hiếu xếp lịch cho mình nha. Có bạn bè cũng bị hôi nách, chị giới thiệu giúp Hiếu nha ạ.`;
+  }
+  if(day<=1)return `Chị ${name} ơi, Hiếu hỏi thăm xíu nha 🥰 Hôm qua làm ${dv} xong về chị thấy ổn không ạ? Có gì chị nhắn Hiếu liền nha.`;
+  if(day<=14)return `Chị ${name} ơi, ${dv} được ${day} ngày rồi nè, chị thấy sao rồi ạ? Có gì cứ nhắn Hiếu nha 😊`;
+  return `Chị ${name} ơi, được ${day>=28&&day<=31?'1 tháng':day+' ngày'} rồi nè 😍 Tới lịch buổi tiếp theo chị nhắn Hiếu xếp lịch nha. Có bạn bè cần ${dv}, chị giới thiệu giúp Hiếu nha ạ.`;
+}
+(function(){
+  const _orig=getAllReminders;
+  getAllReminders=function(){
+    const base=_orig();
+    try{
+      const svcs=DB.get('services').filter(s=>Array.isArray(s.careDays)&&s.careDays.length);
+      if(!svcs.length)return base;
+      const byId={},byName={};svcs.forEach(s=>{byId[s.id]=s;byName[(s.name||'').trim().toLowerCase()]=s;});
+      const pkgs=(typeof xLoad==='function')?xLoad('cust_pkgs'):[];
+      const matchName=n=>{n=(n||'').trim().toLowerCase();if(!n)return null;if(byName[n])return byName[n];return svcs.find(s=>{const sn=(s.name||'').trim().toLowerCase();return sn.length>3&&n.includes(sn);})||null;};
+      const careOf=v=>{const out=[];
+        (v.items||[]).forEach(it=>{const s=byId[it.svcId||'']||matchName(it.name);if(s&&!out.includes(s))out.push(s);});
+        if(!out.length&&v.xPkg==='use'){const p=pkgs.find(p=>(p.history||[]).some(h=>h.visitId===v.id));
+          if(p){[p.name,...((p.items||[]).map(i=>i.name))].forEach(n=>{const s=matchName(n);if(s&&!out.includes(s))out.push(s);});}}
+        return out;};
+      // Buổi chăm sóc MỚI NHẤT của mỗi khách
+      const last={};
+      DB.get('visits').forEach(v=>{if(!v.date||!v.custId)return;const cs=careOf(v);if(!cs.length)return;
+        const o=last[v.custId];if(!o||v.date>o.v.date||(v.date===o.v.date&&String(v.createdAt||'')>String(o.v.createdAt||'')))last[v.custId]={v,cs};});
+      const custs=DB.get('customers'),cm={};custs.forEach(c=>cm[c.id]=c);
+      const careVisits=new Set(Object.values(last).map(x=>x.v.id));
+      const allCareVisits=new Set();DB.get('visits').forEach(v=>{if(careOf(v).length)allCareVisits.add(v.id);});
+      const done=new Set(getRemDone()),add=[];
+      Object.values(last).forEach(({v,cs})=>{
+        const cust=cm[v.custId];if(!cust)return;
+        const days=[...new Set(cs.flatMap(s=>s.careDays))].sort((a,b)=>a-b);
+        const dv=cs.map(s=>s.name).join(', ');
+        days.forEach(d=>{
+          const md=xCareAdd(v.date,d),du=xCareDiff(md);
+          if(du<-4||du>2)return; // hiện quanh đúng ngày gọi
+          const r={type:'cskh',mocIdx:'c'+d,careLabel:`📞 Gọi chăm sóc sau ${d>=28&&d<=31?'1 tháng':d+' ngày'}`,custId:v.custId,visitId:v.id,custName:cust.name,custPhone:cust.phone,
+            svcName:dv,visitDate:v.date,remindDate:md,daysUntil:du,urgency:du<0?'overdue':du<=1?'urgent':'soon',message:xCareMsg(d,cust.name,dv)};
+          r.done=done.has(remKey(r));add.push(r);
+        });
+      });
+      // Buổi có mốc gọi riêng → bỏ 4 mốc CSKH chung để khỏi gọi trùng
+      const kept=base.filter(r=>!(r.type==='cskh'&&typeof r.mocIdx==='number'&&allCareVisits.has(r.visitId)));
+      return kept.concat(add).sort((a,b)=>a.daysUntil-b.daysUntil);
+    }catch(e){console.warn('care reminders',e);return base;}
+  };
+})();
+
+// ════════ 💸 HOA HỒNG THEO TIỀN KHÁCH ĐƯA (03/12/2026) ════════
+// Lượt khách trả thiếu: hoa hồng % chỉ tính trên phần tiền đã đưa hôm đó.
+// Mỗi lần "Thu nợ": tính tiếp phần hoa hồng của số tiền vừa thu, vào NGÀY THU, cho đúng người làm / tư vấn / upsale của lượt đó.
+// Tiền tour cố định (commAmt/adviceAmt) vẫn trả đủ ngay ngày làm. Áp dụng cho lượt từ 01/12/2026.
+const X_COMM_PAID_FROM='2026-12-01';
+function _xScaledItem(i,ratio,keepFixed){return {...i,price:finalPrice(i)*ratio,discount:0,discountType:'amt',commAmt:keepFixed?i.commAmt:0,adviceAmt:keepFixed?i.adviceAmt:0};}
+function _xRowsOf(v,i,item,date,tag){
+  const out=[],c=itemComm(item),money=finalPrice(item);
+  c.workShares.forEach(w=>{if(w.amount)out.push({date,nm:w.nm,role:'work',svc:i.name+tag,cat:i.cat,money,pct:c.workPct,comm:w.amount,custId:v.custId,chung:c.workShares.length>1});});
+  if(c.advice)out.push({date,nm:c.advisor,role:'advice',svc:i.name+tag,cat:i.cat,money,pct:c.advicePct,comm:c.advice,custId:v.custId});
+  if(c.upsale)out.push({date,nm:c.upsaler,role:'upsale',svc:i.name+tag,cat:i.cat,money,pct:c.upsalePct,comm:c.upsale,custId:v.custId});
+  return out;
+}
+// Chia mỗi lần thu nợ vào các lượt nợ của khách, lượt CŨ NHẤT trước
+function xDebtAlloc(){
+  const byCust={};
+  DB.get('visits').forEach(v=>{if(hasPaidField(v)&&visitDebt(v)>0)(byCust[v.custId]=byCust[v.custId]||[]).push(v);});
+  const credits=[];
+  const pays=(typeof xDebtPays==='function'?xDebtPays():[]).slice().sort((a,b)=>String(a.date).localeCompare(String(b.date)));
+  const left={};Object.values(byCust).forEach(a=>a.sort((x,y)=>(x.date+(x.createdAt||'')).localeCompare(y.date+(y.createdAt||''))).forEach(v=>left[v.id]=visitDebt(v)));
+  pays.forEach(p=>{let amt=Number(p.amount)||0;(byCust[p.custId]||[]).forEach(v=>{if(amt<=0||left[v.id]<=0)return;const a=Math.min(amt,left[v.id]);left[v.id]-=a;amt-=a;credits.push({v,amount:a,date:p.date||v.date,staff:(p.staff||'').trim()});});});
+  return credits;
+}
+(function(){
+  const _orig=commissionEntries;
+  commissionEntries=function(from,to){
+    try{
+      const isDeb=v=>v.date>=X_COMM_PAID_FROM&&hasPaidField(v)&&visitDebt(v)>0;
+      const all=DB.get('visits');
+      if(!all.some(isDeb))return _orig(from,to);
+      const out=[];
+      // 1) Như cũ, nhưng lượt trả thiếu chỉ tính hoa hồng % trên phần tiền đã đưa
+      all.filter(v=>v.date>=from&&v.date<=to).forEach(v=>{
+        const deb=isDeb(v),bill=visitBill(v),r=deb?(bill?visitPaid(v)/bill:0):1;
+        (v.items||[]).forEach(i=>out.push(..._xRowsOf(v,i,deb?_xScaledItem(i,r,true):i,v.date,deb?` (đã thu ${Math.round(r*100)}%)`:'')));
+      });
+      // 2) Mỗi lần thu nợ → hoa hồng phần tiền vừa thu, tính vào NGÀY THU
+      xDebtAlloc().forEach(cr=>{
+        if(!isDeb(cr.v)||cr.date<from||cr.date>to)return;
+        const bill=visitBill(cr.v);if(!bill)return;const r=cr.amount/bill;
+        (cr.v.items||[]).forEach(i=>{let it=_xScaledItem(i,r,false);if(cr.staff)it={...it,staff:cr.staff,staff2:'',staff3:'',staff4:''};out.push(..._xRowsOf(cr.v,i,it,cr.date,` (thu nợ ${fmt(cr.amount)})`));});
+      });
+      return out.sort((a,b)=>a.date.localeCompare(b.date));
+    }catch(e){console.warn('comm paid',e);return _orig(from,to);}
+  };
+})();
 
 </script>
 <script>
