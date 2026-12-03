@@ -6212,6 +6212,125 @@ function xCanFix(){return typeof xCan==='function'&&xCan('manage');}
   pi.querySelectorAll('button').forEach(b=>{if(/^(showEditVisit|deleteVisit|confirmDeleteCust)\(/.test(b.getAttribute('onclick')||''))b.remove();});
 };})();
 
+</script>
+<script>
+// ══ 📖 HƯỚNG DẪN SỬ DỤNG CHO NHÂN VIÊN (03/12/2026) ══
+const X_GUIDE=[
+ {ic:'🔑',t:'Đăng nhập & đổi mật khẩu',r:'all',b:`
+<ol><li>Mở app, gõ <b>tên đăng nhập</b> và <b>mật khẩu</b> sếp đưa → bấm <b>Đăng nhập</b>.</li>
+<li>Lần đầu đăng nhập, hãy đổi ngay sang mật khẩu riêng của bạn (cách đổi ở dòng dưới), nhớ kỹ, không đưa người khác.</li>
+<li>Muốn đổi lại: bấm <b>☰ Menu</b> → <b>👤 Tài khoản</b> → <b>🔑 Đổi mật khẩu</b>.</li>
+<li>Quên mật khẩu: báo sếp hoặc Quản lý đặt lại.</li></ol>
+<p class="xg-warn">⚠️ Mỗi người dùng đúng tài khoản của mình. Hoa hồng, chấm công đều tính theo tài khoản.</p>`},
+
+ {ic:'👥',t:'Tìm khách / thêm khách mới',r:'all',b:`
+<ol><li><b>Tìm khách:</b> gõ tên hoặc số điện thoại vào ô <b>🔍 Tìm</b> → bấm vào tên khách để mở hồ sơ.</li>
+<li><b>Khách mới:</b> ở <b>Trang chủ</b> bấm ô <b>Thêm khách</b> (máy tính: nút <b>+ Thêm KH</b> trên cùng; hoặc trang <b>🛒 Bán Hàng</b> → <b>➕ Khách mới</b>) → điền tên, số điện thoại → <b>💾 Lưu Khách Hàng</b>.</li></ol>
+<p class="xg-warn">⚠️ Tìm trước rồi mới thêm, để không tạo trùng 1 khách 2 hồ sơ.</p>`},
+
+ {ic:'✨',t:'Khách làm dịch vụ MỚI → “+ Thêm Lượt Dịch Vụ”',r:'all',b:`
+<ol><li>Mở hồ sơ khách → bấm <b>+ Thêm Lượt Dịch Vụ</b>.</li>
+<li>Chọn <b>📅 Ngày làm</b> (mặc định hôm nay).</li>
+<li>Gõ tên dịch vụ vào ô tìm (vd: môi, mày, nách…) → chọn đúng dịch vụ, kiểm tra <b>giá</b>.</li>
+<li>Chọn <b>👤 Người làm</b> (nhiều người làm chung thì chọn thêm Người làm 2, 3…).</li>
+<li>Chọn <b>🗣 Người tư vấn</b> = người tư vấn chốt khách (có thể là người khác người làm). Có người bán thêm thì chọn <b>⬆️ Người upsale</b>.</li>
+<li><b>💰 Khách đưa tiền:</b><br>• Khách trả <b>đủ</b> → <b>để trống</b>.<br>• Khách <b>cọc / trả thiếu</b> → gõ đúng số tiền khách đưa, app tự ghi phần còn nợ.</li>
+<li>Chọn <b>💳 Hình thức thanh toán</b> (tiền mặt / chuyển khoản…).</li>
+<li>Có ảnh trước/sau thì thêm vào → bấm <b>💾 Lưu Lượt Dịch Vụ</b>.</li></ol>
+<p class="xg-warn">⚠️ Chỉ gõ tiền của <b>dịch vụ hôm nay</b>. Khách trả nợ cũ thì KHÔNG gõ gộp vào đây, mà dùng nút <b>🛡️ Đi bảo hành</b> (mục bên dưới).</p>`},
+
+ {ic:'🛡️',t:'Khách đi BẢO HÀNH / TRẢ NỢ → “🛡️ Đi bảo hành”',r:'all',b:`
+<ol><li>Mở hồ sơ khách → bấm nút tím <b>🛡️ Đi bảo hành</b> (nếu khách còn nợ, nút ghi luôn số nợ).</li>
+<li>Kiểm tra <b>Dịch vụ</b> và <b>Ngày</b>.</li>
+<li>Chọn <b>👩‍🔧 Nhân viên làm</b> hôm nay (bắt buộc) và <b>💬 Nhân viên tư vấn</b>.</li>
+<li><b>💰 Khách đưa hôm nay:</b> gõ số tiền khách đưa. Khách không đưa tiền thì để trống.</li>
+<li>Xem dòng tóm tắt app hiện ra (trừ nợ bao nhiêu, còn nợ bao nhiêu) → bấm <b>💾 Lưu</b>.</li></ol>
+<p>✅ Chỉ 1 bước: app tự trừ nợ, tự cộng doanh thu, tự tính hoa hồng cho người làm và người tư vấn theo số tiền khách đưa.</p>`},
+
+ {ic:'➖',t:'Khách làm LIỆU TRÌNH (gói nhiều buổi) → “➖ Trừ buổi”',r:'all',b:`
+<ol><li>Mở hồ sơ khách → phần <b>📦 Liệu trình</b> → bấm <b>➖ Trừ buổi</b> ở đúng gói.</li>
+<li>Chọn <b>👩 Nhân viên làm buổi này</b> (bắt buộc), ghi <b>tình trạng da / kết quả buổi này</b>.</li>
+<li>Nếu khách còn nợ, app hiện ô <b>💰 Khách đưa tiền hôm nay</b>: khách đưa bao nhiêu gõ bấy nhiêu, không đưa thì để trống.</li>
+<li>Bấm <b>💾 Xác nhận</b>. (Lễ tân có thể tick <b>📅 Hẹn luôn buổi tiếp theo</b>; kỹ thuật viên thì lễ tân sẽ hẹn buổi tiếp cho khách.)</li></ol>`},
+
+ {ic:'🛒',t:'Bán liệu trình (gói) cho khách',r:'front',b:`
+<ol><li>Mở hồ sơ khách → phần <b>📦 Liệu trình</b> → <b>+ Bán liệu trình</b> (hoặc trang <b>✨ Dịch Vụ & Liệu Trình</b> → <b>🛒 Bán liệu trình</b>).</li>
+<li>Chọn <b>Gói</b>, kiểm tra <b>Giá bán</b>, thêm <b>buổi tặng</b> (nếu có).</li>
+<li><b>Khách đưa</b>: trả đủ thì để trống; cọc / trả thiếu thì gõ đúng số tiền. Chọn <b>Hình thức</b>, <b>Người tư vấn</b> → Lưu.</li></ol>`},
+
+ {ic:'📅',t:'Lịch hẹn',r:'front',b:`
+<ol><li>Vào <b>📅 Lịch Hẹn</b> → <b>+ Đặt lịch hẹn</b>.</li>
+<li>Chọn khách (đã có hồ sơ) hoặc gõ tên + SĐT khách mới, chọn <b>📆 Ngày</b>, <b>⏰ Giờ</b>, dịch vụ, kỹ thuật viên → <b>💾 Lưu lịch hẹn</b>.</li>
+<li>Khách tới làm: bấm <b>🧾 Làm & thanh toán</b> ở lịch hẹn đó.</li>
+<li>Muốn nhắc khách: bấm <b>💬 Nhắc hẹn</b> để mở tin nhắn mẫu.</li></ol>`},
+
+ {ic:'📅',t:'Xem lịch hẹn của tôi',r:'ktv',b:`
+<p>Vào <b>📅 Lịch Hẹn</b> để xem lịch khách hẹn với mình theo ngày (bấm ◀ ▶ để đổi ngày).</p>
+<p>Đặt lịch mới, đổi giờ, huỷ hẹn → nhờ <b>lễ tân</b> làm.</p>`},
+
+ {ic:'🔔',t:'Gọi chăm sóc khách (Nhắc lịch / Cần liên hệ)',r:'all',b:`
+<ol><li>Trang chủ có danh sách <b>Cần liên hệ</b>; xem đầy đủ ở <b>🔔 Nhắc Lịch</b>.</li>
+<li>Gọi điện, hoặc ở trang <b>🔔 Nhắc Lịch</b> bấm <b>📋 Copy tin nhắn</b> (tin mẫu) → <b>💬 Mở Zalo</b> → dán gửi khách.</li>
+<li>Gọi xong bấm <b>✅ Đã gọi</b> → khách đó ẩn khỏi danh sách. Lỡ bấm nhầm: chọn bộ lọc “✅ Đã gọi rồi” → <b>↩️ Bỏ đánh dấu</b>.</li></ol>
+<p class="xg-warn">⚠️ Chỉ bấm “Đã gọi” khi đã liên hệ thật.</p>`},
+
+ {ic:'🕐',t:'Chấm công',r:'all',b:`
+<ol><li>Tới tiệm: vào <b>🕐 Chấm Công</b> → bấm <b>🟢 Vào ca</b>.</li>
+<li>Về: bấm <b>🔴 Ra ca</b>.</li></ol>
+<p>Bạn chỉ chấm được cho chính mình, trong ngày hôm nay. Quên chấm thì báo Quản lý.</p>`},
+
+ {ic:'💵',t:'Xem lương, tour & hoa hồng của tôi',r:'ktv',b:`
+<p>Vào <b>💵 Lương Của Tôi</b>: xem ngày công, số tour, tiền tour + hoa hồng từng ngày và <b>thực lãnh</b> trong tháng.</p>
+<p>Thấy thiếu tour/hoa hồng → kiểm tra lại lượt đó đã chọn đúng tên mình chưa, rồi báo sếp/Quản lý.</p>`},
+
+ {ic:'💄',t:'Bán mỹ phẩm',r:'all',b:`
+<ol><li><b>Khách đã có hồ sơ:</b> mở hồ sơ khách → bấm <b>💄 Bán mỹ phẩm</b>.</li>
+<li>Hoặc vào <b>🛒 Bán Hàng</b> → <b>💄 Bán mỹ phẩm mang về</b> (khách không lưu hồ sơ thì chọn <b>🚶 Khách lẻ</b>).</li>
+<li>Gõ tên sản phẩm để tìm → bấm <b>＋</b> để thêm số lượng.</li>
+<li>Chọn <b>👩 Người bán</b> (tính hoa hồng), <b>💳 Hình thức thanh toán</b>; ô tiền để trống = trả đủ → <b>💾 Lưu đơn mỹ phẩm</b>.</li></ol>`},
+
+ {ic:'⚠️',t:'Lưu ý quan trọng (đọc kỹ)',r:'all',b:`
+<ul><li>🔒 <b>Nhân viên không sửa, không xoá được lượt và hồ sơ khách.</b> Nhập sai → báo ngay sếp hoặc Quản lý sửa giúp.</li>
+<li>👤 Luôn chọn <b>đúng người làm</b> và <b>đúng người tư vấn</b> — hoa hồng tính theo đó.</li>
+<li>💰 Gõ <b>đúng số tiền khách thật sự đưa</b>. Doanh thu và hoa hồng tính theo tiền khách đưa.</li>
+<li>💳 Luôn chọn <b>hình thức thanh toán</b>.</li>
+<li>📅 Nhập lượt <b>ngay trong ngày</b>, đừng để dồn.</li>
+<li>🛡️ Khách trả nợ / đi bảo hành → dùng nút <b>Đi bảo hành</b>, không gõ dư tiền vào lượt mới.</li>
+<li>🔄 Mạng yếu, thấy số chưa cập nhật → <b>☰ Menu</b> → <b>🔄 Đồng bộ</b>.</li>
+<li>🔐 Không đưa tài khoản, không chụp màn hình thông tin khách gửi ra ngoài.</li></ul>`}
+];
+function xGuideOpen(){
+  const r=typeof xRole==='function'?xRole():'';
+  const front=r&&r!=='ktv', ktv=r==='ktv';
+  const list=X_GUIDE.filter(g=>g.r==='all'||(g.r==='front'&&front)||(g.r==='ktv'&&ktv));
+  showModal(`<style>.xg details{border:1px solid #e0e0e0;border-radius:10px;margin:6px 0;background:#fff}
+  .xg summary{padding:11px 12px;font-weight:700;cursor:pointer;font-size:14px;list-style:none}
+  .xg summary::-webkit-details-marker{display:none}.xg summary:after{content:'▸';float:right;color:#999}
+  .xg details[open] summary:after{content:'▾'}.xg details[open] summary{border-bottom:1px solid #eee;color:#00695c}
+  .xg .bd{padding:6px 14px 10px;font-size:13.5px;line-height:1.6}.xg ol,.xg ul{padding-left:20px;margin:6px 0}
+  .xg li{margin:3px 0}.xg-warn{background:#fff8e1;border-left:3px solid #ffa000;padding:6px 9px;border-radius:6px;margin:8px 0 2px}</style>
+  <h3>📖 Hướng dẫn sử dụng</h3>
+  <div class="x-note" style="margin-bottom:6px">Bấm vào từng mục để xem cách làm.</div>
+  <div class="xg">${list.map((g,i)=>`<details${i===0?'':''}><summary>${g.ic} ${g.t}</summary><div class="bd">${g.b}</div></details>`).join('')}</div>
+  <div class="btn-group" style="margin-top:12px"><button class="btn btn-gray" onclick="closeModal()">Đóng</button></div>`);
+}
+// Nút trong Menu điện thoại (nhóm "Khác")
+(function(){const f=xMenuOpen;xMenuOpen=function(){f.apply(this,arguments);
+  const sh=document.getElementById('x-sheet');if(!sh||sh.querySelector('#xg-tile'))return;
+  const grids=sh.querySelectorAll('.x-grid');const g=grids[grids.length-1];
+  if(g)g.insertAdjacentHTML('afterbegin','<div class="x-tile" id="xg-tile" onclick="xMenuClose();xGuideOpen()"><span class="ic">📖</span>Hướng dẫn</div>');
+};})();
+// Nút trên thanh trên cùng (máy tính) + thẻ ở Trang chủ
+(function(){
+  function addTop(){const rb=document.querySelector('#topbar .right-btns');if(rb&&!document.getElementById('xg-top'))rb.insertAdjacentHTML('afterbegin','<button class="btn btn-gray btn-sm" id="xg-top" onclick="xGuideOpen()">📖 Hướng dẫn</button>');}
+  addTop();
+  const f=showPage;showPage=function(p){f.apply(this,arguments);addTop();
+    if(p==='home'){const pg=document.getElementById('page-home');if(pg&&!document.getElementById('xg-home'))pg.insertAdjacentHTML('afterbegin','<div id="xg-home" onclick="xGuideOpen()" style="cursor:pointer;background:#e0f2f1;border:1px solid #80cbc4;border-radius:10px;padding:9px 12px;margin:0 0 10px;font-size:13.5px;color:#00695c;font-weight:700">📖 Hướng dẫn sử dụng app — bấm vào đây để xem cách làm</div>');}
+  };
+})();
+
+</script>
+<script>
 // ══ INIT ══
 (async()=>{
   // Hiển thị màn hình loading
