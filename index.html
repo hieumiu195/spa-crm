@@ -6078,9 +6078,9 @@ function _xDebtBanner(custId){const m=_xRemainOf(custId);return m>0?`<div class=
   };
 })();
 
-// ════════ 🛡️ NÚT "ĐI BẢO HÀNH · THU TIỀN" TRONG HỒ SƠ KHÁCH (03/12/2026) ════════
-// 1 form: chọn dịch vụ bảo hành (0đ) + nhân viên làm + tiền khách đưa → Lưu.
-// Ghi 1 lượt bảo hành (app đếm lại lịch gọi, trả tour nếu dịch vụ có) + ghi Thu nợ cho nhân viên đó (hoa hồng theo tiền thu).
+// ════════ 🛡️ NÚT "ĐI BẢO HÀNH" – 1 KHUNG, 1 BƯỚC (03/12/2026, bản gọn) ════════
+// Nhân viên chỉ: chọn người làm (+ người tư vấn, app điền sẵn) → gõ tiền khách đưa → Lưu.
+// App tự: ghi lượt bảo hành, trừ nợ (lượt nợ cũ nhất trước), phần dư = phí bảo hành, tính hoa hồng LÀM + TƯ VẤN trên tiền đưa hôm nay, gọi lại lịch chăm sóc.
 function _xWarrSvcs(){return getServices().filter(s=>s.cat==='dv'&&!(Number(s.price)>0)&&/bảo hành/i.test(s.name||''));}
 function _xWarrDefault(custId,list){
   const vs=DB.get('visits').filter(v=>v.custId===custId).sort((a,b)=>String(b.date).localeCompare(String(a.date)));
@@ -6091,39 +6091,84 @@ function _xWarrDefault(custId,list){
   if(/mày|môi/.test(txt))return pick(/mày môi|dặm/i)||list[0];
   return list[0];
 }
+function _xWarrAdvDefault(custId){   // người tư vấn của lượt còn nợ cũ nhất
+  const vs=DB.get('visits').filter(v=>v.custId===custId&&hasPaidField(v)&&visitDebt(v)>0).sort((a,b)=>String(a.date).localeCompare(String(b.date)));
+  for(const v of vs){const it=(v.items||[]).find(i=>(i.advisor||'').trim());if(it)return it.advisor.trim();}
+  return '';
+}
+function _xWarrItem(s,staff,adv,fee,note){
+  return {id:xId(),name:s.name,cat:'dv',price:fee,staff,staff2:'',staff3:'',staff4:'',advisor:fee>0?adv:'',note,svcId:s.id,discount:0,discountType:'pct',commPct:Number(s.commPct)||0,advicePct:fee>0&&adv?Number(s.advicePct)||0:0,upsalePct:0,commAmt:Number(s.commAmt)||0,adviceAmt:0};
+}
+function _xWarrRead(custId){
+  const g=id=>document.getElementById(id);
+  const s=getServices().find(x=>x.id===g('xwv-svc')?.value);
+  const staff=g('xwv-staff')?.value||'',adv=g('xwv-adv')?.value||'',amt=Math.max(0,Number(g('xwv-pay')?.value)||0);
+  const date=g('xwv-date')?.value||xToday(),note=(g('xwv-note')?.value||'').trim(),pm=g('xwv-pm')?.value||'tienmat';
+  const remain=_xRemainOf(custId),tra=Math.min(amt,remain),fee=amt-tra;
+  return {s,staff,adv,amt,date,note,pm,remain,tra,fee};
+}
+// Tính thử hoa hồng (không ghi gì) để nhân viên thấy trước
+function _xWarrComm(custId,r){
+  const m={};const add=(nm,role,v)=>{if(!nm||!v)return;const k=nm+'|'+role;m[k]=(m[k]||0)+v;};
+  if(r.tra>0&&typeof xDebtPays==='function'){
+    const orig=xDebtPays;let a=[],b=[];
+    try{a=commissionEntries(r.date,r.date).filter(e=>e.custId===custId);
+      xDebtPays=function(){return orig().concat([{id:'__thu',custId,amount:r.tra,date:r.date,staff:r.staff,advisor:r.adv}]);};
+      b=commissionEntries(r.date,r.date).filter(e=>e.custId===custId);}catch(e){}finally{xDebtPays=orig;}
+    b.forEach(e=>add(e.nm,e.role,e.comm));a.forEach(e=>add(e.nm,e.role,-e.comm));
+  }
+  if(r.s&&r.staff){const c=itemComm(_xWarrItem(r.s,r.staff,r.adv,r.fee,''));c.workShares.forEach(w=>add(w.nm,'work',w.amount));add(c.advisor,'advice',c.advice);}
+  return Object.entries(m).map(([k,v])=>{const [nm,role]=k.split('|');return {nm,role,v:Math.round(v)};}).filter(x=>x.v>0);
+}
+function xWarrPreview(custId){
+  const el=document.getElementById('xwv-prev');if(!el)return;const r=_xWarrRead(custId);
+  const lines=[];
+  if(r.amt>0){
+    if(r.tra>0)lines.push(`✓ Trừ nợ <b>${fmt(r.tra)}</b> → ${r.remain-r.tra>0?'còn nợ <b style="color:#c62828">'+fmt(r.remain-r.tra)+'</b>':'<b>hết nợ</b> 🎉'}`);
+    if(r.fee>0)lines.push(`✓ Phí bảo hành: <b>${fmt(r.fee)}</b>`);
+  }else if(r.remain>0)lines.push(`<span style="color:#c62828">Khách chưa đưa tiền · còn nợ ${fmt(r.remain)}</span>`);
+  if(!r.staff)lines.push('<span style="color:#c62828">👆 Chọn nhân viên làm</span>');
+  else{const cm=_xWarrComm(custId,r);
+    lines.push(cm.length?'💸 Hoa hồng: '+cm.map(x=>`<b>${xE(x.nm)}</b> ${fmt(x.v)} (${x.role==='work'?'làm':x.role==='advice'?'tư vấn':'upsale'})`).join(' · '):'💸 Không có hoa hồng cho lần này');}
+  el.innerHTML=lines.join('<br>');
+}
+function xWarrPayAll(custId){const i=document.getElementById('xwv-pay');if(i){i.value=_xRemainOf(custId);xWarrPreview(custId);}}
 function xWarrVisitForm(custId){
   const c=xCust(custId);if(!c)return;const list=_xWarrSvcs();
   if(!list.length){toast('Chưa có dịch vụ bảo hành 0đ trong danh mục',false);return;}
-  const def=_xWarrDefault(custId,list),remain=_xRemainOf(custId);
+  const def=_xWarrDefault(custId,list),remain=_xRemainOf(custId),me=(typeof xIsKtv==='function'&&xIsKtv())?xMyStaff():'';
+  const P=`oninput="xWarrPreview('${custId}')" onchange="xWarrPreview('${custId}')"`;
   showModal(`<h3>🛡️ Đi bảo hành – ${xE(c.name)}</h3>
-  ${remain>0?_xDebtBanner(custId):''}
-  <div class="form-grid full"><div><label>Dịch vụ bảo hành</label><select class="fi" id="xwv-svc">${list.map(s=>`<option value="${s.id}" ${s===def?'selected':''}>${xE(s.name)}</option>`).join('')}</select></div></div>
-  <div class="form-grid"><div><label>👩‍🔧 Hoa hồng LÀM cho (nhân viên làm) *</label><select class="fi" id="xwv-staff">${xStaffOptions(xIsKtv&&xIsKtv()?xMyStaff():'')}</select></div><div><label>Ngày</label><input class="fi" type="date" id="xwv-date" value="${xToday()}"></div></div>
-  ${remain>0?`<div class="v-paid-box"><label>💰 Khách đưa tiền hôm nay (đ) — để trống nếu không đưa</label><input class="fi" id="xwv-pay" type="number" inputmode="numeric" placeholder="VD: 3000000" style="max-width:240px" oninput="const v=Number(this.value)||0;document.getElementById('xwv-prev').innerHTML=v?(v>${remain}?'<span style=color:#c62828>⚠️ Nhiều hơn số nợ ${fmt(remain)}</span>':'<span style=color:#2e7d32>✓ Trừ nợ '+fmt(v)+' → còn nợ '+fmt(${remain}-v)+'</span>'):''">
-    <div id="xwv-prev" style="font-size:12.5px;font-weight:700;margin-top:6px"></div>
-    <div class="form-grid" style="margin-top:6px"><div><label>Hình thức</label><select class="fi" id="xwv-pm">${xPmOptions('tienmat')}</select></div><div><label>💬 Hoa hồng TƯ VẤN cho</label><select class="fi" id="xwv-adv">${xStaffOptions('','— Giữ người tư vấn lúc bán gói —')}</select></div></div>
-    <div class="x-note">Mỗi lần khách đưa tiền: hoa hồng LÀM + hoa hồng TƯ VẤN đều tính trên số tiền đưa hôm nay.</div></div>`:''}
-  <div class="form-grid full"><div><label>Ghi chú</label><input class="fi" id="xwv-note" placeholder="VD: nách còn mùi nhẹ bên trái"></div></div>
+  ${remain>0?`<div class="x-med-warn" style="background:#fff3e0;border-color:#ffcc80;color:#bf360c;margin-bottom:8px">💳 Khách còn nợ <b>${fmt(remain)}</b></div>`:''}
+  <div class="form-grid full"><div><label>Dịch vụ</label><select class="fi" id="xwv-svc" ${P}>${list.map(s=>`<option value="${s.id}" ${s===def?'selected':''}>${xE(s.name)}</option>`).join('')}</select></div></div>
+  <div class="form-grid"><div><label>👩‍🔧 Nhân viên làm *</label><select class="fi" id="xwv-staff" ${P}>${xStaffOptions(me)}</select></div>
+  <div><label>💬 Nhân viên tư vấn</label><select class="fi" id="xwv-adv" ${P}>${xStaffOptions(_xWarrAdvDefault(custId),'— Không có —')}</select></div></div>
+  <div class="v-paid-box"><label>💰 Khách đưa hôm nay (đ) — không đưa thì để trống</label>
+    <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center"><input class="fi" id="xwv-pay" type="number" inputmode="numeric" placeholder="0" style="max-width:200px" ${P}>
+    ${remain>0?`<button type="button" class="btn btn-green btn-sm" onclick="xWarrPayAll('${custId}')">Trả hết nợ ${fmt(remain)}</button>`:''}
+    <select class="fi" id="xwv-pm" style="max-width:150px">${xPmOptions('tienmat')}</select></div>
+    <div id="xwv-prev" style="font-size:13px;font-weight:600;margin-top:8px;line-height:1.6"></div></div>
+  <div class="form-grid"><div><label>Ghi chú</label><input class="fi" id="xwv-note" placeholder="VD: nách còn mùi nhẹ bên trái"></div><div><label>Ngày</label><input class="fi" type="date" id="xwv-date" value="${xToday()}" ${P}></div></div>
   <div class="btn-group"><button class="btn btn-gray" onclick="closeModal()">Huỷ</button><button class="btn btn-teal" onclick="xWarrVisitSave('${custId}')">💾 Lưu</button></div>`);
+  xWarrPreview(custId);
 }
 function xWarrVisitSave(custId){
-  const s=getServices().find(x=>x.id===document.getElementById('xwv-svc').value);if(!s)return;
-  const staff=document.getElementById('xwv-staff').value;if(!staff){toast('Chọn nhân viên làm',false);return;}
-  const date=document.getElementById('xwv-date').value||xToday(),note=document.getElementById('xwv-note').value.trim();
-  const remain=_xRemainOf(custId),amt=Math.max(0,Number(document.getElementById('xwv-pay')?.value)||0);
-  if(amt>remain){toast(`Số tiền lớn hơn số nợ (${fmt(remain)})`,false);return;}
+  const r=_xWarrRead(custId);if(!r.s)return;
+  if(!r.staff){toast('Chọn nhân viên làm',false);return;}
+  if(r.fee>0&&r.remain>0&&!confirm(`Khách đưa ${fmt(r.amt)}: trừ hết nợ ${fmt(r.tra)}, còn ${fmt(r.fee)} ghi là phí bảo hành. Đúng không?`))return;
   const vs=DB.get('visits');
-  vs.push({id:DB.id(),custId,date,items:[{id:xId(),name:s.name,cat:'dv',price:0,staff,staff2:'',staff3:'',staff4:'',advisor:'',note,svcId:s.id,discount:0,discountType:'pct',commPct:Number(s.commPct)||0,advicePct:0,upsalePct:0,commAmt:Number(s.commAmt)||0,adviceAmt:0}],photos:[],cosm:[],visitNote:'Đi bảo hành'+(note?' · '+note:''),createdAt:xToday(),by:xCurUser.name});
+  vs.push({id:DB.id(),custId,date:r.date,items:[_xWarrItem(r.s,r.staff,r.adv,r.fee,r.note)],paid:r.fee,photos:[],cosm:[],visitNote:'Đi bảo hành'+(r.note?' · '+r.note:''),createdAt:xToday(),by:xCurUser.name,...(r.fee>0?{pm:r.pm}:{})});
   DB.set('visits',vs);
-  if(amt>0)xUpsert('debt_pay',{id:xId(),custId,amount:amt,date,method:document.getElementById('xwv-pm')?.value||'tienmat',note:'Thu khi đi bảo hành',staff,advisor:document.getElementById('xwv-adv')?.value||'',by:xCurUser.name});
-  closeModal();toast(amt>0?`✅ Đã ghi bảo hành + thu ${fmt(amt)} · còn nợ ${fmt(remain-amt)}`:'✅ Đã ghi buổi bảo hành');
+  if(r.tra>0)xUpsert('debt_pay',{id:xId(),custId,amount:r.tra,date:r.date,method:r.pm,note:'Thu khi đi bảo hành',staff:r.staff,advisor:r.adv,by:xCurUser.name});
+  closeModal();
+  toast(r.amt>0?`✅ Đã ghi bảo hành + thu ${fmt(r.amt)}${r.remain>0?' · còn nợ '+fmt(r.remain-r.tra):''}`:'✅ Đã ghi buổi bảo hành');
   openCust(custId);if(typeof updateRemBadge==='function')updateRemBadge();
 }
 (function(){const f=openCust;openCust=function(custId){
   f(custId);const pi=document.getElementById('panel-inner');if(!pi||pi.querySelector('#x-warr-visit-btn'))return;
   const b=[...pi.querySelectorAll('button')].find(x=>/showAddVisit\(/.test(x.getAttribute('onclick')||''));if(!b)return;
   const remain=_xRemainOf(custId);
-  b.insertAdjacentHTML('afterend',` <button class="btn btn-sm" id="x-warr-visit-btn" style="background:#6a1b9a;color:#fff" onclick="xWarrVisitForm('${custId}')">🛡️ Đi bảo hành${remain>0?' · Thu tiền (nợ '+fmt(remain)+')':''}</button>`);
+  b.insertAdjacentHTML('afterend',` <button class="btn btn-sm" id="x-warr-visit-btn" style="background:#6a1b9a;color:#fff" onclick="xWarrVisitForm('${custId}')">🛡️ Đi bảo hành${remain>0?' · nợ '+fmt(remain):''}</button>`);
 };})();
 
 // ══ INIT ══
