@@ -6202,6 +6202,16 @@ function xCashIn(from,to){
   <details style="margin-top:10px"><summary style="cursor:pointer;font-weight:700;color:#455a64;padding:8px 0">📋 Xem thêm chi tiết (dịch vụ, nhân viên, chi phí, khách còn nợ…)</summary>${old}</details>`;
 };})();
 
+// ════════ 🔒 NHÂN VIÊN KHÔNG ĐƯỢC SỬA / XOÁ LƯỢT (03/12/2026, sếp chốt) ════════
+// Chỉ Admin + Quản lý được: sửa lượt, xoá lượt, xoá khách. Kỹ thuật viên / lễ tân nhập sai → báo sếp sửa.
+function xCanFix(){return typeof xCan==='function'&&xCan('manage');}
+['showEditVisit','deleteVisit','confirmDeleteCust'].forEach(n=>{const f=window[n];if(typeof f!=='function')return;
+  window[n]=function(){if(!xCanFix()){toast('🔒 Chỉ sếp hoặc Quản lý được sửa/xoá. Nhập sai thì báo sếp sửa nha.',false);return;}return f.apply(this,arguments);};});
+(function(){const f=openCust;openCust=function(custId){
+  f(custId);if(xCanFix())return;const pi=document.getElementById('panel-inner');if(!pi)return;
+  pi.querySelectorAll('button').forEach(b=>{if(/^(showEditVisit|deleteVisit|confirmDeleteCust)\(/.test(b.getAttribute('onclick')||''))b.remove();});
+};})();
+
 // ══ INIT ══
 (async()=>{
   // Hiển thị màn hình loading
