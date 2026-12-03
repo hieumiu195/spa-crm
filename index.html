@@ -4291,13 +4291,13 @@ function xDebtPayForm(custId){
   <div class="x-med-warn" style="background:#fff3e0;border-color:#ffcc80;color:#bf360c">Còn nợ: <b>${fmt(r.remain)}</b></div>
   <div class="form-grid"><div><label>Số tiền thu *</label><input class="fi" type="number" id="xdp-amt" value="${r.remain}"></div><div><label>Ngày</label><input class="fi" type="date" id="xdp-date" value="${xToday()}"></div></div>
   <div class="form-grid"><div><label>Hình thức</label><select class="fi" id="xdp-pm">${xPmOptions('tienmat')}</select></div><div><label>Ghi chú</label><input class="fi" id="xdp-note"></div></div>
-  <div><label>👩‍🔧 Nhân viên làm hôm nay (hưởng hoa hồng phần tiền này)</label><select class="fi" id="xdp-staff">${xStaffOptions('','— Giữ người làm buổi bán gói —')}</select><div class="x-note">Phần hoa hồng tư vấn / upsale vẫn về người tư vấn / upsale lúc bán gói.</div></div>
+  <div class="form-grid"><div><label>👩‍🔧 Hoa hồng LÀM cho</label><select class="fi" id="xdp-staff">${xStaffOptions('','— Giữ người làm lúc bán gói —')}</select></div><div><label>💬 Hoa hồng TƯ VẤN cho</label><select class="fi" id="xdp-adv">${xStaffOptions('','— Giữ người tư vấn lúc bán gói —')}</select></div></div><div class="x-note">Hoa hồng LÀM + TƯ VẤN đều tính trên số tiền thu lần này.</div>
   <div class="btn-group"><button class="btn btn-gray" onclick="closeModal()">Huỷ</button><button class="btn btn-green" onclick="xDebtPaySave('${custId}')">💾 Xác nhận thu</button></div>`);
 }
 function xDebtPaySave(custId){
   const amt=Number(document.getElementById('xdp-amt').value)||0;if(amt<=0){toast('Nhập số tiền',false);return;}
   const r=xDebtMap()[custId];if(r&&amt>r.remain&&!confirm(`Số thu (${fmt(amt)}) lớn hơn số nợ (${fmt(r.remain)}). Vẫn lưu?`))return;
-  xUpsert('debt_pay',{id:xId(),custId,amount:amt,date:document.getElementById('xdp-date').value||xToday(),method:document.getElementById('xdp-pm').value,note:document.getElementById('xdp-note').value.trim(),staff:(document.getElementById('xdp-staff')?.value||''),by:xCurUser.name});
+  xUpsert('debt_pay',{id:xId(),custId,amount:amt,date:document.getElementById('xdp-date').value||xToday(),method:document.getElementById('xdp-pm').value,note:document.getElementById('xdp-note').value.trim(),staff:(document.getElementById('xdp-staff')?.value||''),advisor:(document.getElementById('xdp-adv')?.value||''),by:xCurUser.name});
   closeModal();toast('✅ Đã ghi nhận thu nợ '+fmt(amt));
   if(document.getElementById('detail-panel').classList.contains('open'))openCust(custId);xRerender();
 }
@@ -5975,7 +5975,7 @@ function xDebtAlloc(){
   const credits=[];
   const pays=(typeof xDebtPays==='function'?xDebtPays():[]).slice().sort((a,b)=>String(a.date).localeCompare(String(b.date)));
   const left={};Object.values(byCust).forEach(a=>a.sort((x,y)=>(x.date+(x.createdAt||'')).localeCompare(y.date+(y.createdAt||''))).forEach(v=>left[v.id]=visitDebt(v)));
-  pays.forEach(p=>{let amt=Number(p.amount)||0;(byCust[p.custId]||[]).forEach(v=>{if(amt<=0||left[v.id]<=0)return;const a=Math.min(amt,left[v.id]);left[v.id]-=a;amt-=a;credits.push({v,amount:a,date:p.date||v.date,staff:(p.staff||'').trim()});});});
+  pays.forEach(p=>{let amt=Number(p.amount)||0;(byCust[p.custId]||[]).forEach(v=>{if(amt<=0||left[v.id]<=0)return;const a=Math.min(amt,left[v.id]);left[v.id]-=a;amt-=a;credits.push({v,amount:a,date:p.date||v.date,staff:(p.staff||'').trim(),advisor:(p.advisor||'').trim()});});});
   return credits;
 }
 (function(){
@@ -5995,7 +5995,7 @@ function xDebtAlloc(){
       xDebtAlloc().forEach(cr=>{
         if(!isDeb(cr.v)||cr.date<from||cr.date>to)return;
         const bill=visitBill(cr.v);if(!bill)return;const r=cr.amount/bill;
-        (cr.v.items||[]).forEach(i=>{let it=_xScaledItem(i,r,false);if(cr.staff)it={...it,staff:cr.staff,staff2:'',staff3:'',staff4:''};out.push(..._xRowsOf(cr.v,i,it,cr.date,` (thu nợ ${fmt(cr.amount)})`));});
+        (cr.v.items||[]).forEach(i=>{let it=_xScaledItem(i,r,false);if(cr.staff)it={...it,staff:cr.staff,staff2:'',staff3:'',staff4:''};if(cr.advisor){let ap=Number(it.advicePct)||0;if(!ap){const sv=getServices().find(s=>s.id===i.svcId);ap=Number(sv&&sv.advicePct)||0;}it={...it,advisor:cr.advisor,advicePct:ap};}out.push(..._xRowsOf(cr.v,i,it,cr.date,` (thu nợ ${fmt(cr.amount)})`));});
       });
       return out.sort((a,b)=>a.date.localeCompare(b.date));
     }catch(e){console.warn('comm paid',e);return _orig(from,to);}
@@ -6004,6 +6004,128 @@ function xDebtAlloc(){
 
 </script>
 <script>
+// ════════ 💳 THU NỢ 1 BƯỚC KHI NHẬP LƯỢT / TRỪ BUỔI (03/12/2026) ════════
+// Khách còn nợ → form hiện số nợ. Nhân viên chỉ gõ SỐ TIỀN KHÁCH ĐƯA:
+//  - Thêm lượt: phần tiền đưa DƯ so với bill tự trừ nợ cũ (hoa hồng phần đó về người làm buổi này).
+//  - Trừ buổi liệu trình: ô "Khách đưa tiền hôm nay" → tự ghi Thu nợ cho KTV làm buổi đó.
+let _xVisitCust='';
+function _xRemainOf(custId){const r=(typeof xDebtMap==='function')?xDebtMap()[custId]:null;return r?r.remain:0;}
+function _xDebtBanner(custId){const m=_xRemainOf(custId);return m>0?`<div class="x-debt-note" style="margin-top:6px;padding:8px 10px;border-radius:8px;background:#ffebee;color:#b71c1c;font-size:13px;font-weight:700">💳 Khách đang còn nợ ${fmt(m)} — khách đưa bao nhiêu cứ gõ đủ số đó, app tự trừ nợ.</div>`:'';}
+(function(){
+  const fR=renderVisitModal;
+  renderVisitModal=function(custId,editId){
+    _xVisitCust=editId?'':custId;fR(custId,editId);
+    if(!editId){const box=document.querySelector('#modal-body .v-paid-box');if(box&&_xRemainOf(custId)>0)box.insertAdjacentHTML('afterbegin',_xDebtBanner(custId));}
+    updatePaidPreview();
+  };
+  const fP=updatePaidPreview;
+  updatePaidPreview=function(){
+    fP();
+    const el=document.getElementById('v-paid-preview');if(!el||!_xVisitCust)return;
+    const remain=_xRemainOf(_xVisitCust);if(remain<=0)return;
+    const raw=String(document.getElementById('v-paid')?.value||'').trim();if(raw==='')return;
+    const paid=Math.max(0,parseInt(raw.replace(/[^\d]/g,''),10)||0);
+    const bill=Math.max(0,(visitItems||[]).reduce((a,it)=>a+finalPrice(it),0)-(typeof xVcAmt==='number'?xVcAmt:0));
+    if(paid<=bill)return;
+    const tra=Math.min(paid-bill,remain);
+    el.innerHTML=`<span style="color:#2e7d32">✓ Thu đủ buổi này ${fmt(bill)}</span> + <span style="color:#6a1b9a">💳 trừ nợ cũ ${fmt(tra)} → còn nợ ${fmt(remain-tra)}</span>`+(paid-bill>tra?` <span style="color:#1565c0">· dư ${fmt(paid-bill-tra)}</span>`:'');
+  };
+  const fS=saveVisit;
+  saveVisit=function(custId,editId){
+    const inp=document.getElementById('v-paid');const raw=inp?String(inp.value||'').trim():'';
+    const remain=editId?0:_xRemainOf(custId);
+    if(editId||raw===''||remain<=0)return fS(custId,editId);
+    const paid=Math.max(0,parseInt(raw.replace(/[^\d]/g,''),10)||0);
+    const items=(typeof xReadItemsFromDom==='function')?xReadItemsFromDom():(visitItems||[]);
+    const bill=Math.max(0,items.reduce((a,i)=>a+finalPrice(i),0)-(typeof xVcAmt==='number'?xVcAmt:0));
+    if(paid<=bill)return fS(custId,editId);
+    const tra=Math.min(paid-bill,remain);
+    const date=document.getElementById('v-date')?.value||xToday(),pm=document.getElementById('x-pm')?.value||'tienmat';
+    const staff=((items.find(i=>i.cat==='dv'&&(i.staff||'').trim())||items.find(i=>(i.staff||'').trim())||{}).staff||'').trim();
+    const advisor=((items.find(i=>(i.advisor||'').trim())||{}).advisor||'').trim();
+    inp.value=String(paid-tra);   // lượt này chỉ giữ phần tiền của buổi này (+ phần dư nếu có)
+    const before=DB.get('visits').length;
+    fS(custId,editId);
+    if(document.getElementById('modal').classList.contains('show')){inp.value=raw;return;}   // lưu không thành công
+    if(DB.get('visits').length<=before)return;
+    xUpsert('debt_pay',{id:xId(),custId,amount:tra,date,method:pm,note:'Thu nợ khi nhập lượt',staff,advisor,by:xCurUser.name});
+    toast(`✅ Đã lưu + trừ nợ ${fmt(tra)} · còn nợ ${fmt(remain-tra)}`);
+    if(document.getElementById('detail-panel')?.classList.contains('open'))openCust(custId);
+  };
+  // ── Trừ buổi liệu trình: thêm ô tiền khách đưa ──
+  const fU=xPkgUseForm;
+  xPkgUseForm=function(pid,apptId){
+    fU(pid,apptId);
+    const p=xLoad('cust_pkgs').find(x=>x.id===pid);if(!p)return;
+    const remain=_xRemainOf(p.custId);if(remain<=0)return;
+    const bg=document.querySelector('#modal-body .btn-group');if(!bg||document.getElementById('xpu-pay'))return;
+    bg.insertAdjacentHTML('beforebegin',`<div class="v-paid-box">${_xDebtBanner(p.custId)}<label style="margin-top:6px">💰 Khách đưa tiền hôm nay (đ) — để trống nếu không đưa</label><input class="fi" id="xpu-pay" type="number" inputmode="numeric" placeholder="VD: 3000000" style="max-width:240px"><div class="form-grid" style="margin-top:6px"><div><label>Hình thức</label><select class="fi" id="xpu-paypm">${xPmOptions('tienmat')}</select></div><div><label>💬 Hoa hồng TƯ VẤN cho</label><select class="fi" id="xpu-adv">${xStaffOptions('','— Giữ người tư vấn lúc bán gói —')}</select></div></div><div class="x-note">Hoa hồng LÀM phần tiền này tính cho KTV chọn ở trên.</div></div>`);
+  };
+  const fUse=xPkgUse;
+  xPkgUse=function(pid,apptId){
+    const p=xLoad('cust_pkgs').find(x=>x.id===pid);
+    const amt=Math.max(0,Number(document.getElementById('xpu-pay')?.value)||0);
+    const staff=document.getElementById('xpu-staff')?.value||'',date=document.getElementById('xpu-date')?.value||xToday(),pm=document.getElementById('xpu-paypm')?.value||'tienmat',advisor=document.getElementById('xpu-adv')?.value||'';
+    const remain=p?_xRemainOf(p.custId):0;
+    if(amt>0&&amt>remain&&!confirm(`Khách đưa ${fmt(amt)} nhiều hơn số nợ ${fmt(remain)}. Vẫn ghi?`))return;
+    const n0=p?(p.history||[]).length:0;
+    fUse(pid,apptId);
+    const p2=p&&xLoad('cust_pkgs').find(x=>x.id===pid);
+    if(!amt||!p2||(p2.history||[]).length<=n0)return;   // trừ buổi không thành công
+    xUpsert('debt_pay',{id:xId(),custId:p.custId,amount:amt,date,method:pm,note:'Thu nợ khi trừ buổi',staff,advisor,by:xCurUser.name});
+    toast(`✅ Đã trừ buổi + thu ${fmt(amt)} · còn nợ ${fmt(Math.max(0,remain-amt))}`);
+    if(document.getElementById('detail-panel')?.classList.contains('open'))openCust(p.custId);
+  };
+})();
+
+// ════════ 🛡️ NÚT "ĐI BẢO HÀNH · THU TIỀN" TRONG HỒ SƠ KHÁCH (03/12/2026) ════════
+// 1 form: chọn dịch vụ bảo hành (0đ) + nhân viên làm + tiền khách đưa → Lưu.
+// Ghi 1 lượt bảo hành (app đếm lại lịch gọi, trả tour nếu dịch vụ có) + ghi Thu nợ cho nhân viên đó (hoa hồng theo tiền thu).
+function _xWarrSvcs(){return getServices().filter(s=>s.cat==='dv'&&!(Number(s.price)>0)&&/bảo hành/i.test(s.name||''));}
+function _xWarrDefault(custId,list){
+  const vs=DB.get('visits').filter(v=>v.custId===custId).sort((a,b)=>String(b.date).localeCompare(String(a.date)));
+  const txt=vs.slice(0,15).map(v=>(v.items||[]).map(i=>i.name).join(' ')).join(' ').toLowerCase();
+  const pick=re=>list.find(s=>re.test(s.name));
+  if(/nách/.test(txt))return pick(/nách/i)||list[0];
+  if(/xoá|xóa/.test(txt)&&/mày/.test(txt))return pick(/xo[áa].*mày/i)||list[0];
+  if(/mày|môi/.test(txt))return pick(/mày môi|dặm/i)||list[0];
+  return list[0];
+}
+function xWarrVisitForm(custId){
+  const c=xCust(custId);if(!c)return;const list=_xWarrSvcs();
+  if(!list.length){toast('Chưa có dịch vụ bảo hành 0đ trong danh mục',false);return;}
+  const def=_xWarrDefault(custId,list),remain=_xRemainOf(custId);
+  showModal(`<h3>🛡️ Đi bảo hành – ${xE(c.name)}</h3>
+  ${remain>0?_xDebtBanner(custId):''}
+  <div class="form-grid full"><div><label>Dịch vụ bảo hành</label><select class="fi" id="xwv-svc">${list.map(s=>`<option value="${s.id}" ${s===def?'selected':''}>${xE(s.name)}</option>`).join('')}</select></div></div>
+  <div class="form-grid"><div><label>👩‍🔧 Hoa hồng LÀM cho (nhân viên làm) *</label><select class="fi" id="xwv-staff">${xStaffOptions(xIsKtv&&xIsKtv()?xMyStaff():'')}</select></div><div><label>Ngày</label><input class="fi" type="date" id="xwv-date" value="${xToday()}"></div></div>
+  ${remain>0?`<div class="v-paid-box"><label>💰 Khách đưa tiền hôm nay (đ) — để trống nếu không đưa</label><input class="fi" id="xwv-pay" type="number" inputmode="numeric" placeholder="VD: 3000000" style="max-width:240px" oninput="const v=Number(this.value)||0;document.getElementById('xwv-prev').innerHTML=v?(v>${remain}?'<span style=color:#c62828>⚠️ Nhiều hơn số nợ ${fmt(remain)}</span>':'<span style=color:#2e7d32>✓ Trừ nợ '+fmt(v)+' → còn nợ '+fmt(${remain}-v)+'</span>'):''">
+    <div id="xwv-prev" style="font-size:12.5px;font-weight:700;margin-top:6px"></div>
+    <div class="form-grid" style="margin-top:6px"><div><label>Hình thức</label><select class="fi" id="xwv-pm">${xPmOptions('tienmat')}</select></div><div><label>💬 Hoa hồng TƯ VẤN cho</label><select class="fi" id="xwv-adv">${xStaffOptions('','— Giữ người tư vấn lúc bán gói —')}</select></div></div>
+    <div class="x-note">Mỗi lần khách đưa tiền: hoa hồng LÀM + hoa hồng TƯ VẤN đều tính trên số tiền đưa hôm nay.</div></div>`:''}
+  <div class="form-grid full"><div><label>Ghi chú</label><input class="fi" id="xwv-note" placeholder="VD: nách còn mùi nhẹ bên trái"></div></div>
+  <div class="btn-group"><button class="btn btn-gray" onclick="closeModal()">Huỷ</button><button class="btn btn-teal" onclick="xWarrVisitSave('${custId}')">💾 Lưu</button></div>`);
+}
+function xWarrVisitSave(custId){
+  const s=getServices().find(x=>x.id===document.getElementById('xwv-svc').value);if(!s)return;
+  const staff=document.getElementById('xwv-staff').value;if(!staff){toast('Chọn nhân viên làm',false);return;}
+  const date=document.getElementById('xwv-date').value||xToday(),note=document.getElementById('xwv-note').value.trim();
+  const remain=_xRemainOf(custId),amt=Math.max(0,Number(document.getElementById('xwv-pay')?.value)||0);
+  if(amt>remain){toast(`Số tiền lớn hơn số nợ (${fmt(remain)})`,false);return;}
+  const vs=DB.get('visits');
+  vs.push({id:DB.id(),custId,date,items:[{id:xId(),name:s.name,cat:'dv',price:0,staff,staff2:'',staff3:'',staff4:'',advisor:'',note,svcId:s.id,discount:0,discountType:'pct',commPct:Number(s.commPct)||0,advicePct:0,upsalePct:0,commAmt:Number(s.commAmt)||0,adviceAmt:0}],photos:[],cosm:[],visitNote:'Đi bảo hành'+(note?' · '+note:''),createdAt:xToday(),by:xCurUser.name});
+  DB.set('visits',vs);
+  if(amt>0)xUpsert('debt_pay',{id:xId(),custId,amount:amt,date,method:document.getElementById('xwv-pm')?.value||'tienmat',note:'Thu khi đi bảo hành',staff,advisor:document.getElementById('xwv-adv')?.value||'',by:xCurUser.name});
+  closeModal();toast(amt>0?`✅ Đã ghi bảo hành + thu ${fmt(amt)} · còn nợ ${fmt(remain-amt)}`:'✅ Đã ghi buổi bảo hành');
+  openCust(custId);if(typeof updateRemBadge==='function')updateRemBadge();
+}
+(function(){const f=openCust;openCust=function(custId){
+  f(custId);const pi=document.getElementById('panel-inner');if(!pi||pi.querySelector('#x-warr-visit-btn'))return;
+  const b=[...pi.querySelectorAll('button')].find(x=>/showAddVisit\(/.test(x.getAttribute('onclick')||''));if(!b)return;
+  const remain=_xRemainOf(custId);
+  b.insertAdjacentHTML('afterend',` <button class="btn btn-sm" id="x-warr-visit-btn" style="background:#6a1b9a;color:#fff" onclick="xWarrVisitForm('${custId}')">🛡️ Đi bảo hành${remain>0?' · Thu tiền (nợ '+fmt(remain)+')':''}</button>`);
+};})();
+
 // ══ INIT ══
 (async()=>{
   // Hiển thị màn hình loading
