@@ -6218,8 +6218,8 @@ function xCanFix(){return typeof xCan==='function'&&xCan('manage');}
 const X_GUIDE=[
  {ic:'🔑',t:'Đăng nhập & đổi mật khẩu',r:'all',b:`
 <ol><li>Mở app, gõ <b>tên đăng nhập</b> và <b>mật khẩu</b> sếp đưa → bấm <b>Đăng nhập</b>.</li>
-<li>Lần đầu đăng nhập, hãy đổi ngay sang mật khẩu riêng của bạn (cách đổi ở dòng dưới), nhớ kỹ, không đưa người khác.</li>
-<li>Muốn đổi lại: bấm <b>☰ Menu</b> → <b>👤 Tài khoản</b> → <b>🔑 Đổi mật khẩu</b>.</li>
+<li>Đăng nhập 1 lần là app nhớ, lần sau mở vào dùng luôn (trừ khi bấm Đăng xuất).</li>
+<li>Muốn đổi mật khẩu riêng: bấm <b>☰ Menu</b> → <b>👤 Tài khoản</b> → <b>🔑 Đổi mật khẩu</b>.</li>
 <li>Quên mật khẩu: báo sếp hoặc Quản lý đặt lại.</li></ol>
 <p class="xg-warn">⚠️ Mỗi người dùng đúng tài khoản của mình. Hoa hồng, chấm công đều tính theo tài khoản.</p>`},
 
@@ -6328,6 +6328,10 @@ function xGuideOpen(){
     if(p==='home'){const pg=document.getElementById('page-home');if(pg&&!document.getElementById('xg-home'))pg.insertAdjacentHTML('afterbegin','<div id="xg-home" onclick="xGuideOpen()" style="cursor:pointer;background:#e0f2f1;border:1px solid #80cbc4;border-radius:10px;padding:9px 12px;margin:0 0 10px;font-size:13.5px;color:#00695c;font-weight:700">📖 Hướng dẫn sử dụng app — bấm vào đây để xem cách làm</div>');}
   };
 })();
+
+// ══ Không bắt đổi mật khẩu mỗi lần vào app (sếp dặn 04/12/2026) ══
+// Bảng "Đổi mật khẩu lần đầu" không tự hiện nữa; ai muốn đổi thì vào 👤 Tài khoản → 🔑 Đổi mật khẩu.
+(function(){const f=xChangePass;xChangePass=function(forced){if(forced)return;return f.apply(this,arguments);};})();
 
 </script>
 <script>
