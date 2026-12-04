@@ -1803,7 +1803,7 @@ function openCust(custId){
             return`<tr>
             <td class="left"><b>${item.name}</b></td>
             <td><span class="cat-badge ${item.cat==='dv'?'cat-dv':'cat-mp'}">${item.cat==='dv'?'Dịch Vụ':'Mỹ Phẩm'}</span></td>
-            <td style="font-weight:600;color:#006064">${[item.staff,item.staff2,item.staff3,item.staff4].filter(Boolean).join(' + ')||'—'}</td>
+            <td style="font-weight:600;color:#006064">${xWk(item).join(' + ')||'—'}</td>
             <td>${disc?`<span class="price-orig">${fmt(item.price)}</span>`:fmt(item.price)}</td>
             <td>${disc?`<span class="disc-tag">${discLabel(item)}</span>`:'—'}</td>
             <td><b class="${disc?'price-disc':''}">${fmt(fp)}</b></td>
@@ -2250,8 +2250,8 @@ function commPreviewText(item){
   const ct=(pct,amt)=>{const a=[];if(pct)a.push(pct+'%');if(amt)a.push(fmt(amt));return a.length?' ('+a.join(' + ')+')':'';};
   const p=[];
   c.workShares.forEach(w=>{if(w.amount)p.push(`👤 ${w.nm}: ${fmt(w.amount)}`);});
-  if(c.advice) p.push(`🗣 ${item.advisor}: ${fmt(c.advice)}${ct(c.advicePct,c.adviceAmt)}`);
-  if(c.upsale) p.push(`⬆️ ${c.upsaler}: ${fmt(c.upsale)} (upsale ${c.upsalePct}%)`);
+  (c.adviceShares||[]).forEach(s=>{if(s.amount)p.push(`🗣 ${s.nm}: ${fmt(s.amount)}${ct(c.advicePct,c.adviceAmt)}${c.adviceShares.length>1?' chia '+c.adviceShares.length:''}`);});
+  (c.upsaleShares||[]).forEach(s=>{if(s.amount)p.push(`⬆️ ${s.nm}: ${fmt(s.amount)} (upsale ${c.upsalePct}%${c.upsaleShares.length>1?' chia '+c.upsaleShares.length:''})`);});
   return '💸 Hoa hồng → '+p.join('  ·  ')+(c.workShares.length>1?`  ↔ chia đều ${c.workShares.length} người`:'');
 }
 function updateCommPreview(i){
@@ -2543,7 +2543,7 @@ function showRevDrill(kind,key){
   const titles={all:'📋 Tất cả doanh thu',dv:'✨ Dịch vụ chính',mp:'💄 Mỹ phẩm / sản phẩm',debt:'🔴 Khách còn nợ',group:'📁 Nhóm: '+groupLabel(key),service:'✨ Dịch vụ: '+key,product:'💄 Sản phẩm: '+key,date:'📅 Ngày '+_dmy(key),staff:'👤 Nhân viên: '+key};
   const dispF=_dmy(from),dispT=_dmy(to);
   const staffLine=it=>{
-    const w=[it.staff,it.staff2,it.staff3,it.staff4].map(x=>(x||'').trim()).filter(Boolean).join(' + ');
+    const w=xWk(it).join(' + ');
     const a=(it.advisor||'').trim(), u=(it.upsaler||'').trim();
     return _escHtml((w||'—')+(a?'  🗣 '+a:'')+(u?'  ⬆️ '+u:''));
   };
@@ -2729,8 +2729,8 @@ function commissionEntries(from,to){
       const c=itemComm(i);
       const money=finalPrice(i);
       c.workShares.forEach(w=>{if(w.amount)out.push({date:v.date,nm:w.nm,role:'work',svc:i.name,cat:i.cat,money,pct:c.workPct,comm:w.amount,custId:v.custId,chung:c.workShares.length>1});});
-      if(c.advice) out.push({date:v.date,nm:c.advisor, role:'advice', svc:i.name,cat:i.cat,money,pct:c.advicePct,comm:c.advice, custId:v.custId});
-      if(c.upsale) out.push({date:v.date,nm:c.upsaler, role:'upsale', svc:i.name,cat:i.cat,money,pct:c.upsalePct,comm:c.upsale, custId:v.custId});
+      (c.adviceShares||[]).forEach(s=>{if(s.amount)out.push({date:v.date,nm:s.nm, role:'advice', svc:i.name,cat:i.cat,money,pct:c.advicePct,comm:s.amount, custId:v.custId,chung:c.adviceShares.length>1});});
+      (c.upsaleShares||[]).forEach(s=>{if(s.amount)out.push({date:v.date,nm:s.nm, role:'upsale', svc:i.name,cat:i.cat,money,pct:c.upsalePct,comm:s.amount, custId:v.custId,chung:c.upsaleShares.length>1});});
     });
   });
   return out.sort((a,b)=>a.date.localeCompare(b.date));
@@ -2741,7 +2741,7 @@ function payrollRows(month){
   // Doanh thu tính theo NGƯỜI LÀM (giữ như tab Doanh Thu đang chạy)
   const revBy={};
   visits.flatMap(v=>v.items||[]).forEach(i=>{
-    const ws=[(i.staff||'').trim(),(i.staff2||'').trim(),(i.staff3||'').trim(),(i.staff4||'').trim()].filter(Boolean);if(!ws.length)return;
+    const ws=xWk(i);if(!ws.length)return;
     const share=finalPrice(i)/ws.length;   // nhiều người làm → chia đều doanh thu
     ws.forEach(k=>{if(!revBy[k])revBy[k]={dv:0,mp:0};if(i.cat==='dv')revBy[k].dv+=share;else revBy[k].mp+=share;});});
   // Hoa hồng cộng dồn từ từng ca trong tháng
@@ -2849,7 +2849,7 @@ ${renderDailyCommission(monthRange(month).from,monthRange(month).to,'Tháng '+m+
 function earningsRows(from,to){
   const visits=DB.get('visits').filter(v=>v.date>=from&&v.date<=to);
   const by={}; const ensure=nm=>by[nm]||(by[nm]={dv:0,mp:0,ca:0,commWork:0,commAdvice:0});
-  visits.forEach(v=>(v.items||[]).forEach(i=>{const ws=[(i.staff||'').trim(),(i.staff2||'').trim(),(i.staff3||'').trim(),(i.staff4||'').trim()].filter(Boolean);if(!ws.length)return;const share=finalPrice(i)/ws.length;ws.forEach(nm=>{const r=ensure(nm);r.ca++;if(i.cat==='dv')r.dv+=share;else r.mp+=share;});}));
+  visits.forEach(v=>(v.items||[]).forEach(i=>{const ws=xWk(i);if(!ws.length)return;const share=finalPrice(i)/ws.length;ws.forEach(nm=>{const r=ensure(nm);r.ca++;if(i.cat==='dv')r.dv+=share;else r.mp+=share;});}));
   commissionEntries(from,to).forEach(e=>{const r=ensure(e.nm);if(e.role==='work')r.commWork+=e.comm;else r.commAdvice+=e.comm;});
   const names=new Set([...getStaff(),...Object.keys(by)]);
   return [...names].map(nm=>{const r=by[nm]||{dv:0,mp:0,ca:0,commWork:0,commAdvice:0};return {nm,ca:r.ca,dv:r.dv,mp:r.mp,rev:r.dv+r.mp,commWork:r.commWork,commAdvice:r.commAdvice,comm:r.commWork+r.commAdvice};}).sort((a,b)=>b.comm-a.comm);
@@ -3930,7 +3930,7 @@ function xMedPrint(custId){
   <tr><th>Dị ứng</th><td>${xE(m.allergy||c.note||'—')}</td></tr><tr><th>Thuốc đang dùng</th><td>${xE(m.meds||'—')}</td></tr>
   <tr><th>Đánh giá da</th><td>${xE(m.skin||c.skinType||'—')}</td></tr><tr><th>Chống chỉ định</th><td>${xE(m.contra||'—')}</td></tr>
   <tr><th>Đã làm trước đây</th><td>${xE(m.history||'—')}</td></tr><tr><th>Cam kết dịch vụ</th><td>${m.consent?'Đã đồng ý '+xFmtD(m.consentDate):'Chưa ký'}</td></tr></table>
-  <h3>Lịch sử dịch vụ</h3><table><tr><th>Ngày</th><th>Dịch vụ</th><th>KTV</th></tr>${vs.map(v=>`<tr><td>${xFmtD(v.date)}</td><td>${(v.items||[]).map(i=>xE(i.name)).join(', ')}</td><td>${xE([...new Set((v.items||[]).flatMap(i=>[i.staff,i.staff2,i.staff3,i.staff4]).filter(Boolean))].join(', '))}</td></tr>`).join('')}</table>
+  <h3>Lịch sử dịch vụ</h3><table><tr><th>Ngày</th><th>Dịch vụ</th><th>KTV</th></tr>${vs.map(v=>`<tr><td>${xFmtD(v.date)}</td><td>${(v.items||[]).map(i=>xE(i.name)).join(', ')}</td><td>${xE([...new Set((v.items||[]).flatMap(i=>xWk(i)))].join(', '))}</td></tr>`).join('')}</table>
   <h3>Theo dõi điều trị</h3><table><tr><th>Ngày</th><th>Người ghi</th><th>Nội dung</th></tr>${(m.logs||[]).map(l=>`<tr><td>${xFmtD(l.date)}</td><td>${xE(l.by)}</td><td>${xE(l.text)}</td></tr>`).join('')||'<tr><td colspan=3>—</td></tr>'}</table>
   <div style="display:flex;justify-content:space-around;margin-top:40px;text-align:center"><div>Khách hàng<br><br><br>…………</div><div>Kỹ thuật viên<br><br><br>…………</div></div>`);
 }
@@ -5207,7 +5207,7 @@ const _xOrigCommPrev=commPreviewText;
 commPreviewText=function(item){
   if(!xIsKtv())return _xOrigCommPrev(item);
   const me=xMyStaff();const c=itemComm(item);let a=0;
-  c.workShares.forEach(w=>{if(w.nm===me)a+=w.amount;});if(c.advisor===me)a+=c.advice;if(c.upsaler===me)a+=c.upsale;
+  c.workShares.forEach(w=>{if(w.nm===me)a+=w.amount;});(c.adviceShares||[]).forEach(s=>{if(s.nm===me)a+=s.amount;});(c.upsaleShares||[]).forEach(s=>{if(s.nm===me)a+=s.amount;});
   return a?'💸 Hoa hồng của bạn: '+fmt(a):'';
 };
 
@@ -5966,8 +5966,8 @@ function _xScaledItem(i,ratio,keepFixed){return {...i,price:finalPrice(i)*ratio,
 function _xRowsOf(v,i,item,date,tag){
   const out=[],c=itemComm(item),money=finalPrice(item);
   c.workShares.forEach(w=>{if(w.amount)out.push({date,nm:w.nm,role:'work',svc:i.name+tag,cat:i.cat,money,pct:c.workPct,comm:w.amount,custId:v.custId,chung:c.workShares.length>1});});
-  if(c.advice)out.push({date,nm:c.advisor,role:'advice',svc:i.name+tag,cat:i.cat,money,pct:c.advicePct,comm:c.advice,custId:v.custId});
-  if(c.upsale)out.push({date,nm:c.upsaler,role:'upsale',svc:i.name+tag,cat:i.cat,money,pct:c.upsalePct,comm:c.upsale,custId:v.custId});
+  (c.adviceShares||[]).forEach(s=>{if(s.amount)out.push({date,nm:s.nm,role:'advice',svc:i.name+tag,cat:i.cat,money,pct:c.advicePct,comm:s.amount,custId:v.custId,chung:c.adviceShares.length>1});});
+  (c.upsaleShares||[]).forEach(s=>{if(s.amount)out.push({date,nm:s.nm,role:'upsale',svc:i.name+tag,cat:i.cat,money,pct:c.upsalePct,comm:s.amount,custId:v.custId,chung:c.upsaleShares.length>1});});
   return out;
 }
 // Chia mỗi lần thu nợ vào các lượt nợ của khách, lượt CŨ NHẤT trước
@@ -5997,7 +5997,7 @@ function xDebtAlloc(){
       xDebtAlloc().forEach(cr=>{
         if(!isDeb(cr.v)||cr.date<from||cr.date>to)return;
         const bill=visitBill(cr.v);if(!bill)return;const r=cr.amount/bill;
-        (cr.v.items||[]).forEach(i=>{let it=_xScaledItem(i,r,false);if(cr.staff)it={...it,staff:cr.staff,staff2:'',staff3:'',staff4:''};if(cr.advisor){let ap=Number(it.advicePct)||0;if(!ap){const sv=getServices().find(s=>s.id===i.svcId);ap=Number(sv&&sv.advicePct)||0;}it={...it,advisor:cr.advisor,advicePct:ap};}out.push(..._xRowsOf(cr.v,i,it,cr.date,` (thu nợ ${fmt(cr.amount)})`));});
+        (cr.v.items||[]).forEach(i=>{let it=_xScaledItem(i,r,false);if(cr.staff)it={...it,staff:cr.staff,staff2:'',staff3:'',staff4:'',staff5:'',staff6:'',staff7:'',staff8:'',staff9:'',staff10:'',staff11:'',staff12:''};if(cr.advisor){let ap=Number(it.advicePct)||0;if(!ap){const sv=getServices().find(s=>s.id===i.svcId);ap=Number(sv&&sv.advicePct)||0;}it={...it,advisor:cr.advisor,advicePct:ap};}out.push(..._xRowsOf(cr.v,i,it,cr.date,` (thu nợ ${fmt(cr.amount)})`));});
       });
       return out.sort((a,b)=>a.date.localeCompare(b.date));
     }catch(e){console.warn('comm paid',e);return _orig(from,to);}
@@ -6119,7 +6119,7 @@ function _xWarrComm(custId,r){
       b=commissionEntries(r.date,r.date).filter(e=>e.custId===custId);}catch(e){}finally{xDebtPays=orig;}
     b.forEach(e=>add(e.nm,e.role,e.comm));a.forEach(e=>add(e.nm,e.role,-e.comm));
   }
-  if(r.s&&r.staff){const c=itemComm(_xWarrItem(r.s,r.staff,r.adv,r.fee,''));c.workShares.forEach(w=>add(w.nm,'work',w.amount));add(c.advisor,'advice',c.advice);}
+  if(r.s&&r.staff){const c=itemComm(_xWarrItem(r.s,r.staff,r.adv,r.fee,''));c.workShares.forEach(w=>add(w.nm,'work',w.amount));(c.adviceShares||[]).forEach(s=>add(s.nm,'advice',s.amount));}
   return Object.entries(m).map(([k,v])=>{const [nm,role]=k.split('|');return {nm,role,v:Math.round(v)};}).filter(x=>x.v>0);
 }
 function xWarrPreview(custId){
@@ -6332,6 +6332,90 @@ function xGuideOpen(){
 // ══ Không bắt đổi mật khẩu mỗi lần vào app (sếp dặn 04/12/2026) ══
 // Bảng "Đổi mật khẩu lần đầu" không tự hiện nữa; ai muốn đổi thì vào 👤 Tài khoản → 🔑 Đổi mật khẩu.
 (function(){const f=xChangePass;xChangePass=function(forced){if(forced)return;return f.apply(this,arguments);};})();
+
+</script>
+<script>
+</script>
+<script>
+// ══ HOA HỒNG: NHIỀU NGƯỜI LÀM / TƯ VẤN / UPSALE — CHIA ĐỀU · PHUN XĂM TƯ VẤN 2% / 4% (04/12/2026) ══
+function xNames(s){return [...new Set(String(s||'').split(',').map(x=>x.trim()).filter(Boolean))];}
+function xSplitAmt(total,names){const n=names.length;if(!n||!total)return [];const per=Math.round(total/n);return names.map((nm,i)=>({nm,amount:i<n-1?per:total-per*(n-1)}));}
+// Người làm: staff, staff2 … staff12 (không giới hạn 4 người nữa)
+const X_WK_KEYS=['staff','staff2','staff3','staff4','staff5','staff6','staff7','staff8','staff9','staff10','staff11','staff12'];
+function xWk(it){return X_WK_KEYS.map(k=>String((it&&it[k])||'').trim()).filter(Boolean);}
+(function(){const f=itemComm;itemComm=function(item){
+  const c=f(item);const base=finalPrice(item);
+  const wk=xWk(item);
+  if(wk.length>4){const tot=Math.round(base*c.workPct/100)+c.workAmt;const per=Math.round(tot/wk.length);
+    c.work=tot;c.workers=wk;c.workShares=wk.map((nm,idx)=>({nm,amount:idx<wk.length-1?per:tot-per*(wk.length-1)}));}
+  const advs=xNames(item.advisor),ups=xNames(item.upsaler);
+  c.advisors=advs;c.upsalers=ups;
+  c.advice=advs.length?Math.round(base*c.advicePct/100)+c.adviceAmt:0;
+  c.upsale=ups.length?Math.round(base*c.upsalePct/100):0;
+  c.adviceShares=xSplitAmt(c.advice,advs);c.upsaleShares=xSplitAmt(c.upsale,ups);
+  return c;
+};})();
+
+// ── Ô chọn nhiều nhân viên (thay ô gõ 1 tên) ──
+function xPickerBox(init,ph,onPick){
+  let cur=xNames(init);
+  const w=document.createElement('span');w.className='xm-wrap';w.style.cssText='display:inline-block;position:relative;vertical-align:top;';
+  const b=document.createElement('button');b.type='button';b.className='xm-btn';
+  const lab=()=>{b.innerHTML=(cur.length?`${ph}: <b>${xE(cur.join(', '))}</b>${cur.length>1?' <span style="color:#00897b">(chia đều '+cur.length+')</span>':''}`:`${ph}: <span style="color:#90a4ae">bấm chọn</span>`)+' ▾';};
+  const p=document.createElement('div');p.className='xm-panel';p.style.display='none';
+  const staff=getStaff().filter(s=>s&&!/^nhân viên \d+$/i.test(s));
+  cur.forEach(n=>{if(!staff.includes(n))staff.push(n);});
+  p.innerHTML=staff.map(s=>`<label class="xm-opt"><input type="checkbox" value="${xA(s)}" ${cur.includes(s)?'checked':''}> ${xE(s)}</label>`).join('')+
+    `<div style="width:100%;text-align:right;margin-top:4px"><button type="button" class="btn btn-teal btn-xs xm-done">Xong</button></div>`;
+  p.addEventListener('change',()=>{cur=[...p.querySelectorAll('input:checked')].map(x=>x.value);lab();onPick(cur.slice());});
+  b.onclick=()=>{p.style.display=p.style.display==='none'?'flex':'none';};
+  p.querySelector('.xm-done').onclick=()=>{p.style.display='none';};
+  lab();w.append(b,p);return w;
+}
+function xMultiify(el,ph){
+  if(!el||el.dataset.xm)return;
+  const id=el.id,val=xNames(el.value).join(', ');
+  const h=document.createElement('input');h.type='hidden';h.id=id;h.value=val;h.dataset.xm='1';
+  ['oninput','onchange'].forEach(a=>{const v=el.getAttribute(a);if(v)h.setAttribute(a,v);});
+  const w=xPickerBox(val,ph,names=>{h.value=names.join(', ');
+    h.dispatchEvent(new Event('input',{bubbles:true}));h.dispatchEvent(new Event('change',{bubbles:true}));});
+  if(el.style.width)w.style.minWidth=el.style.width;
+  w.append(h);el.replaceWith(w);
+}
+(function(){if(document.getElementById('xm-css'))return;const s=document.createElement('style');s.id='xm-css';s.textContent=
+ '.xm-btn{border:1px solid #b2dfdb;background:#f1f8f7;border-radius:7px;padding:6px 9px;font-size:12px;cursor:pointer;text-align:left;max-width:100%;line-height:1.35}'+
+ '.xm-panel{position:absolute;z-index:60;left:0;top:100%;margin-top:2px;background:#fff;border:1px solid #80cbc4;border-radius:9px;box-shadow:0 4px 14px rgba(0,0,0,.15);padding:8px;flex-wrap:wrap;gap:4px;width:260px}'+
+ '.xm-opt{display:flex;align-items:center;gap:5px;font-size:13px;padding:4px 7px;border-radius:6px;background:#f5f5f5;cursor:pointer;width:calc(50% - 2px);box-sizing:border-box}'+
+ '.xm-opt input{width:auto;margin:0}.xm-pct{font-size:12px;padding:5px;border-radius:7px;border:1px solid #ce93d8;background:#f3e5f5;color:#6a1b9a;font-weight:700}';
+ document.head.appendChild(s);})();
+
+// ── Phun xăm: nhân viên tự chọn tư vấn 2% hay 4% ──
+function _xSvcOf(it){const sv=getServices();return sv.find(s=>s.id===it.svcId)||sv.find(s=>(s.name||'').trim().toLowerCase()===(it.name||'').trim().toLowerCase());}
+function _xIsPx(it){const s=_xSvcOf(it);return !!(s&&s.group==='phunxam'&&it.cat!=='mp'&&(Number(it.price)||0)>0);}
+function _xEnhanceRow(i){
+  const it=visitItems[i];if(!it)return;
+  if(!document.getElementById('vw-'+it.id)){const v1=document.getElementById('vs-'+it.id);
+    if(v1){const ins=[1,2,3,4].map(n=>document.getElementById((n===1?'vs-':'vs'+n+'-')+it.id));
+      const box=xPickerBox(xWk(it).join(', '),'👤 Người làm',names=>{const u=[...new Set(names)];
+        X_WK_KEYS.forEach((k,n)=>{it[k]=u[n]||'';});ins.forEach((el,n)=>{if(el)el.value=u[n]||'';});updateCommPreview(i);});
+      box.id='vw-'+it.id;v1.insertAdjacentElement('beforebegin',box);ins.forEach(el=>{if(el)el.style.display='none';});}}
+  xMultiify(document.getElementById('va-'+it.id),'🗣 Tư vấn');
+  xMultiify(document.getElementById('vu-'+it.id),'⬆️ Upsale');
+  const row=document.getElementById('vi-'+it.id);if(!row)return;
+  let sel=document.getElementById('vap-'+it.id);
+  if(!_xIsPx(it)){if(sel)sel.remove();return;}
+  const cur=Number(it.advicePct)||0;const opts=[2,4];if(cur&&!opts.includes(cur))opts.push(cur);
+  const html=`<select class="xm-pct" id="vap-${it.id}" title="% hoa hồng tư vấn" onchange="visitItems[${i}].advicePct=Number(this.value);updateCommPreview(${i})">${opts.map(o=>`<option value="${o}" ${o===cur?'selected':''}>Tư vấn ${o}%</option>`).join('')}${cur?'':'<option value="0" selected>Tư vấn ?%</option>'}</select>`;
+  if(sel){if(Number(sel.value)!==cur||!sel.querySelector(`option[value="${cur}"]`))sel.outerHTML=html;return;}
+  const anchor=document.getElementById('va-'+it.id)?.closest('.xm-wrap');
+  if(anchor)anchor.insertAdjacentHTML('afterend',html);
+}
+(function(){const f=renderVisitItems;renderVisitItems=function(){f.apply(this,arguments);(visitItems||[]).forEach((_,i)=>_xEnhanceRow(i));};})();
+(function(){const f=updateCommPreview;updateCommPreview=function(i){f.apply(this,arguments);_xEnhanceRow(i);};})();
+
+// ── Các form khác: Đi bảo hành · Thu nợ · Trừ buổi · Bán liệu trình ──
+function _xMultiForms(){[['xwv-adv','💬 Tư vấn'],['xdp-adv','💬 Tư vấn'],['xpu-adv','💬 Tư vấn'],['xps-adv','💬 Tư vấn']].forEach(([id,ph])=>{const el=document.getElementById(id);if(el&&el.tagName!=='INPUT')xMultiify(el,ph);else if(el&&!el.dataset.xm&&el.type!=='hidden')xMultiify(el,ph);});}
+['xWarrVisitForm','xDebtPayForm','xPkgUseForm','xPkgSellForm'].forEach(n=>{const f=window[n];if(typeof f!=='function')return;window[n]=function(){const r=f.apply(this,arguments);try{_xMultiForms();}catch(e){}return r;};});
 
 </script>
 <script>
